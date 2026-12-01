@@ -431,7 +431,7 @@ function App() {
   const [systemThemeMode, setSystemThemeMode] = useState<ResolvedThemeMode>(getSystemThemeMode);
   const [customWallpaper, setCustomWallpaper] = useState(readStoredWallpaper);
   const [environment, setEnvironment] = useState<EnvironmentReport>(mockEnvironment);
-  const [appInfo, setAppInfo] = useState<AppInfo>({ name: '词元神一键配置助手', version: '0.2.60', platform: '', updateManifestUrl: '', gatewayUrl: 'https://api.ciyuanshen.top/v1' });
+  const [appInfo, setAppInfo] = useState<AppInfo>({ name: '词元神一键配置助手', version: '0.2.63', platform: '', updateManifestUrl: '', gatewayUrl: 'https://api.ciyuanshen.top/v1' });
   const [account, setAccount] = useState<AccountState>({ signedIn: false, username: '' });
   const [accountRefreshing, setAccountRefreshing] = useState(false);
   const [toolModels, setToolModels] = useState<Partial<Record<ClientId, Model[]>>>({});
@@ -455,6 +455,7 @@ function App() {
   const [backups, setBackups] = useState<Backup[]>([]);
   const [backupRoot, setBackupRoot] = useState('');
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [releaseAnnouncement, setReleaseAnnouncement] = useState<UpdateInfo | null>(null);
   const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
   const [groupReport, setGroupReport] = useState<GroupRatioReport | null>(null);
   const [setup, setSetup] = useState<SetupState | null>(null);
@@ -1286,8 +1287,9 @@ function App() {
         : await fetchBrowserPreviewUpdate(currentVersion);
       const next = result as UpdateInfo;
       setUpdate(next);
-      if (promptToInstall && next.updateAvailable && !next.error && await confirmAction({ title: '发现新版本', message: `发现新版本 v${next.latestVersion}。是否更新到最新版？`, confirmLabel: '更新到最新版' })) {
-        await installUpdate(next, false);
+      if (promptToInstall && next.updateAvailable && !next.error) {
+        const dismissedVersion = window.localStorage.getItem('ciyuanshen-dismissed-release-announcement');
+        if (dismissedVersion !== next.latestVersion) setReleaseAnnouncement(next);
       }
     } catch (error) {
       setUpdate({ currentVersion, latestVersion: '', updateAvailable: false, checkedAt: new Date().toISOString(), error: error instanceof Error ? error.message : '暂时无法检查更新' });
@@ -1413,6 +1415,7 @@ function App() {
       </div>
 
       {actionNotice && <ActionNotice {...actionNotice} />}
+      {releaseAnnouncement && <ReleaseAnnouncementModal update={releaseAnnouncement} onClose={() => { window.localStorage.setItem('ciyuanshen-dismissed-release-announcement', releaseAnnouncement.latestVersion); setReleaseAnnouncement(null); }} onInstall={() => { const announcedUpdate = releaseAnnouncement; setReleaseAnnouncement(null); void installUpdate(announcedUpdate, false); }} />}
       {setup && <ToolSetupModal setup={setup} account={account} options={toolOptions} group={setupGroup} keyValue={setupKey} showKey={showSetupKey} validation={setupValidation} provision={provision} accountKeySource={accountKeySource} model={setupModel} serviceTier={codexServiceTier} onServiceTierChange={setCodexServiceTier} busy={setupBusy} message={setupMessage} onClose={() => { setSetup(null); resetSetup(); }} onModeChange={switchSetupMode} onGroupChange={(value) => { setAccountKeySource('new'); setSetupGroup(value); setSetupValidation(null); setProvision(null); setSetupModel(''); setSetupMessage(null); }} onKeyChange={(value) => { setSetupKey(value); setSetupValidation(null); setProvision(null); setSetupModel(''); setSetupMessage(null); }} onExistingKeyChange={chooseExistingAccountKey} onAccountKeySourceChange={chooseAccountKeySource} onShowKey={() => setShowSetupKey((current) => !current)} onModelChange={setSetupModel} onCreateKey={() => void createAccountKey()} onValidateKey={() => void validateManualKey()} onConfigure={() => void configureSelectedTool()} onLogin={() => openLogin(setup.clientId)} onReloadGroups={() => void loadToolOptions(setup.clientId)} />}
       {configurationClient && <ConfigurationViewerModal clientId={configurationClient} view={configurationView} busy={configurationBusy} error={configurationError} revealSecrets={revealConfigurationSecrets} onClose={() => { setConfigurationClient(null); setConfigurationView(null); setConfigurationError(null); setRevealConfigurationSecrets(false); }} onReload={() => void loadClientConfiguration(configurationClient, revealConfigurationSecrets)} onToggleSecrets={toggleConfigurationSecrets} />}
       {loginOpen && <AccountLoginModal username={loginUsername} password={loginPassword} rememberLogin={rememberLogin} code={twoFactorCode} requiresTwoFactor={Boolean(twoFactorFlow)} showPassword={showLoginPassword} busy={loginBusy} message={loginMessage} onUsername={setLoginUsername} onPassword={setLoginPassword} onRememberLogin={setRememberLogin} onCode={setTwoFactorCode} onTogglePassword={() => setShowLoginPassword((current) => !current)} onClose={() => { setLoginOpen(false); setLoginMessage(null); setTwoFactorFlow(''); }} onSubmit={() => void (twoFactorFlow ? submitTwoFactor() : submitLogin())} onRegister={() => void openExternal(signUpURL)} onForgotPassword={() => void openExternal(forgotPasswordURL)} />}
@@ -1590,7 +1593,7 @@ function ToolSetupModal({ setup, account, options, group, keyValue, showKey, val
   const configurationStep = validation && validation.models.length > 0 ? <div className="model-step"><div className="field-block"><label htmlFor="default-model">默认模型</label><select id="default-model" value={model} onChange={(event) => onModelChange(event.target.value)}>{validation.models.map((option) => <option key={option.id} value={option.id}>{option.id}</option>)}</select></div>{setup.clientId === 'codex' && <div className="field-block"><label htmlFor="codex-service-tier">模型加速</label><select id="codex-service-tier" value={serviceTier} disabled={busy === 'configure'} onChange={(event) => onServiceTierChange(event.target.value)}><option value="default">不开启（标准）</option><option value="fast">Fast · 1.5倍推理速度，2或2.5倍消耗计费</option><option value="ultrafast">UltraFast · 8倍推理速度，6倍消耗计费</option></select><span className="field-note">{serviceTier === 'ultrafast' ? 'UltraFast：8倍推理速度，6倍消耗计费。适用于 GPT-6 Astra、GPT-6.1 Sol。' : serviceTier === 'fast' ? 'Fast：1.5倍推理速度，2或2.5倍消耗计费。' : '默认不开启模型加速。'}</span><span className="field-note">部分分组不支持fast和ultrafast模式，以网站的分组描述和使用日志为准。</span></div>}<div className="model-step-footer"><span>{provision?.existing ? `使用账号已有 Key${provision.name ? `「${provision.name}」` : ''}` : provision ? '新建 Key 已限制为该工具可用模型' : '仅使用当前输入的 Key 完成本次配置'}</span><button className="primary-button" onClick={onConfigure} disabled={busy === 'configure' || !model}><ClipboardCheck size={17} />{busy === 'configure' ? '备份并配置中' : '确认并一键配置'}</button></div></div> : null;
   const showExistingConfigurationStep = setup.mode === 'account' && accountKeySource === 'existing' && Boolean(provision?.existing);
   const showNewConfigurationStep = setup.mode === 'account' && accountKeySource === 'new' && Boolean(provision && !provision.existing);
-  return <div className="modal-backdrop" role="presentation"><section className="setup-modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+  return <div className="modal-backdrop" role="presentation"><section className={`setup-modal ${setup.mode === 'account' ? 'account-setup-modal' : ''}`} role="dialog" aria-modal="true" aria-labelledby="setup-title">
     <div className="modal-heading"><div className="setup-client-heading"><img src={clientLogos[setup.clientId]} alt="" /><div><p className="eyebrow">{client.badge}</p><h2 id="setup-title">配置 {client.short}</h2></div></div><button className="icon-button" title="关闭" aria-label="关闭" onClick={onClose}><X size={18} /></button></div>
     {setup.clientId === 'antigravity-app' && <p className="setup-scope-note">原生 API Key 网关模式，无需预先 Google 登录；配置后可在 APP 中选择当前 Key 可用的 Gemini 模型，所选模型排在首位。请先完全退出 APP（包括托盘），配置后保持本助手运行；需要支持此模式的 APP 版本，桌面实机兼容性待验证。</p>}
     <div className="mode-switch" role="tablist" aria-label="Key 来源">
@@ -1599,13 +1602,13 @@ function ToolSetupModal({ setup, account, options, group, keyValue, showKey, val
     </div>
     {setup.mode === 'account' ? <div className="setup-flow account-setup-flow">
       {!account.signedIn ? busy === 'groups' ? <div className="setup-empty"><CircleDashed size={21} className="spin" /><strong>正在恢复登录状态</strong></div> : <div className="setup-empty"><UserRound size={21} /><strong>尚未登录词元神账号</strong><button className="secondary-button" onClick={onLogin}><LogIn size={16} />登录账号</button></div> : <>
-        <section className={`account-key-path ${accountKeySource === 'existing' ? 'selected' : ''}`} aria-labelledby="existing-key-heading">
-          <div className="account-key-path-heading"><div><h3 id="existing-key-heading">使用已创建的 Key</h3><p>选择已有 Key 后，直接在下方选择模型并确认配置。</p></div>{hasExistingKeys && <button className="path-select-button" type="button" onClick={() => onAccountKeySourceChange('existing')} disabled={busy === 'groups' || busy === 'key'}>{accountKeySource === 'existing' ? '当前选择' : '使用此方式'}</button>}</div>
+        <section className={`account-key-path account-key-path-existing ${accountKeySource === 'existing' ? 'selected' : ''}`} aria-labelledby="existing-key-heading">
+          <div className="account-key-path-heading"><div><span className="setup-method-label">方法一</span><h3 id="existing-key-heading">使用已创建的 Key</h3><p>选择已有 Key 后，直接在下方选择模型并确认配置。</p></div>{hasExistingKeys && <button className="path-select-button" type="button" onClick={() => onAccountKeySourceChange('existing')} disabled={busy === 'groups' || busy === 'key'}>{accountKeySource === 'existing' ? '当前选择' : '使用此方式'}</button>}</div>
           {hasExistingKeys ? <div className="field-block"><label htmlFor="existing-key-select">已创建的 Key</label><select id="existing-key-select" value={selectedExistingKey?.provisionId || ''} onChange={(event) => onExistingKeyChange(event.target.value)} disabled={busy === 'groups' || busy === 'key'}>{options?.existingKeys?.map((item) => <option key={item.provisionId} value={item.provisionId}>{item.name || '已有 Key'}{item.group ? ` · ${item.group}` : ''} · {item.models.length} 个可用模型</option>)}</select>{selectedExistingKey && <div className="existing-key-details"><span>分组：{selectedExistingKey.group || '未设置分组'}</span><span>分组说明：{selectedExistingKey.groupDescription || '暂无分组说明'}</span></div>}</div> : <p className="account-key-path-empty">当前账号没有适用于 {client.short} 的已创建 Key。</p>}
           {showExistingConfigurationStep && configurationStep}
         </section>
         <section className={`account-key-path account-key-path-new ${accountKeySource === 'new' ? 'selected' : ''}`} aria-labelledby="new-key-heading">
-          <div className="account-key-path-heading"><div><h3 id="new-key-heading">新建 Key</h3><p>按所选分组创建一个仅限该工具可用模型的新 Key。</p></div><button className="path-select-button" type="button" onClick={() => onAccountKeySourceChange('new')} disabled={busy === 'groups' || busy === 'key'}>{accountKeySource === 'new' ? '当前选择' : '使用此方式'}</button></div>
+          <div className="account-key-path-heading"><div><span className="setup-method-label">方法二</span><h3 id="new-key-heading">新建 Key</h3><p>按所选分组创建一个仅限该工具可用模型的新 Key。</p></div><button className="path-select-button" type="button" onClick={() => onAccountKeySourceChange('new')} disabled={busy === 'groups' || busy === 'key'}>{accountKeySource === 'new' ? '当前选择' : '使用此方式'}</button></div>
           <div className="field-block"><label htmlFor="group-select">新建 Key 分组</label><div className="select-row"><select id="group-select" value={group} onChange={(event) => onGroupChange(event.target.value)} disabled={busy === 'groups' || busy === 'key'}>{options?.groups.map((item) => <option key={item.name} value={item.name}>{item.name}{setup.clientId === 'codex' && item.name === 'auto' ? '（推荐）' : ''} · {item.ratio ? `${item.ratio}x` : '倍率待定'} · {item.models.length} 个模型</option>)}</select><button className="icon-button" title="刷新分组" aria-label="刷新分组" onClick={onReloadGroups} disabled={busy === 'groups' || busy === 'key'}><RefreshCw size={16} className={busy === 'groups' ? 'spin' : ''} /></button></div><span className="field-note">{selectedGroup?.description || '暂无分组说明'}</span></div>
           <button className="primary-button full-width" onClick={onCreateKey} disabled={busy === 'groups' || busy === 'key' || !group || accountKeySource !== 'new'}><ShieldCheck size={17} />{busy === 'key' ? '正在创建 Key' : '创建新的 Key'}</button>
           {showNewConfigurationStep && configurationStep}
@@ -2011,6 +2014,25 @@ function GroupRatios({ report, busy, refresh }: { report: GroupRatioReport | nul
 function Backups({ backups, backupRoot, busy, restore, remove, refresh }: { backups: Backup[]; backupRoot: string; busy: string; restore: (id: string) => void; remove: (id: string) => void; refresh: () => void }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   return <div className="content-stack narrow-stack"><section className="page-intro backup-intro"><div className="section-icon amber"><RotateCcw size={20} /></div><div><p className="eyebrow">RECOVERY</p><h2>配置备份</h2><p className="backup-root"><FolderArchive size={13} /><code>{backupRoot || '正在读取备份目录'}</code></p></div><button className="icon-button inline" title="刷新备份" aria-label="刷新备份" onClick={refresh}><RefreshCw size={17} /></button></section><section className="backup-list">{backups.length === 0 ? <EmptyState icon={<RotateCcw size={22} />} title="暂无备份" text="完成一次配置后，备份会显示在这里。" /> : backups.map((backup) => <article className="backup-entry" key={backup.id}><div className="backup-row"><div className="backup-icon"><FileCheck2 size={18} /></div><div className="backup-details"><strong>{formatTime(backup.createdAt)}</strong><span>{backup.files.length} 个文件 · {backup.path}</span></div><button className="icon-button compact-icon" title={expanded === backup.id ? '收起备份文件' : '查看备份文件'} aria-label={expanded === backup.id ? '收起备份文件' : '查看备份文件'} onClick={() => setExpanded(expanded === backup.id ? null : backup.id)}>{expanded === backup.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button><button className="secondary-button compact" onClick={() => restore(backup.id)} disabled={busy === 'restore' || busy === 'delete'}><RotateCcw size={15} />恢复</button><button className="icon-button compact-icon danger-button" title="删除备份" aria-label="删除备份" onClick={() => remove(backup.id)} disabled={busy === 'restore' || busy === 'delete'}><Trash2 size={16} /></button></div>{expanded === backup.id && <div className="backup-files">{backup.files.map((file) => <div key={`${file.clientId}-${file.originalPath}`}><strong>{clientCopy[file.clientId as ClientId]?.short || file.clientId}</strong><span>{file.originalPath}</span><code>{file.exists ? file.backupPath : '原文件当时不存在'}</code></div>)}</div>}</article>)}</section></div>;
+}
+
+function ReleaseAnnouncementModal({ update, onClose, onInstall }: { update: UpdateInfo; onClose: () => void; onInstall: () => void }) {
+  const releaseNotes = update.releaseNotes?.trim() || '本次更新暂无说明。';
+  const releaseLines = releaseNotes.split('\n');
+  const versionStart = releaseLines.findIndex((line) => {
+    const version = line.match(/^#{1,2}\s+v?(\d+\.\d+\.\d+)\b/);
+    return version?.[1] === update.latestVersion;
+  });
+  const followingLines = versionStart >= 0 ? releaseLines.slice(versionStart + 1) : [];
+  const nextSection = followingLines.findIndex((line) => /^#{1,2}\s+v?\d/.test(line));
+  const currentNotes = versionStart < 0
+    ? releaseNotes
+    : (nextSection < 0 ? followingLines : followingLines.slice(0, nextSection)).join('\n').trim();
+  return <div className="modal-backdrop announcement-backdrop" role="presentation"><section className="announcement-modal" role="dialog" aria-modal="true" aria-labelledby="announcement-title">
+    <div className="modal-heading"><div><p className="eyebrow">版本公告{update.publishedAt ? ` · ${update.publishedAt}` : ''}</p><h2 id="announcement-title">词元神配置助手 v{update.latestVersion}</h2></div><button className="icon-button" title="稍后提醒" aria-label="关闭公告" onClick={onClose}><X size={18} /></button></div>
+    <div className="announcement-content"><h3>本次更新内容</h3><div className="announcement-notes">{currentNotes}</div></div>
+    <div className="modal-actions"><button className="secondary-button" onClick={onClose}>稍后提醒</button><button className="primary-button" onClick={onInstall}><Download size={16} />立即更新</button></div>
+  </section></div>;
 }
 
 function Updates({ update, progress, platform, busy, check, install, openDownload }: { update: UpdateInfo | null; progress: UpdateProgress | null; platform?: string; busy: string; check: () => void; install: () => void; openDownload: () => void }) {
