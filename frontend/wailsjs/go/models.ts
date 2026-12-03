@@ -704,6 +704,7 @@ export namespace main {
 	    provisionId: string;
 	    clientId: string;
 	    model: string;
+	    models?: string[];
 	    codexExperimentalSettings?: CodexExperimentalSettings;
 	
 	    static createFrom(source: any = {}) {
@@ -715,6 +716,7 @@ export namespace main {
 	        this.provisionId = source["provisionId"];
 	        this.clientId = source["clientId"];
 	        this.model = source["model"];
+	        this.models = source["models"];
 	        this.codexExperimentalSettings = this.convertValues(source["codexExperimentalSettings"], CodexExperimentalSettings);
 	    }
 	
@@ -810,6 +812,7 @@ export namespace main {
 	    clientId: string;
 	    apiKey: string;
 	    model: string;
+	    models?: string[];
 	    codexExperimentalSettings?: CodexExperimentalSettings;
 	
 	    static createFrom(source: any = {}) {
@@ -821,6 +824,7 @@ export namespace main {
 	        this.clientId = source["clientId"];
 	        this.apiKey = source["apiKey"];
 	        this.model = source["model"];
+	        this.models = source["models"];
 	        this.codexExperimentalSettings = this.convertValues(source["codexExperimentalSettings"], CodexExperimentalSettings);
 	    }
 	

@@ -114,6 +114,7 @@ type ToolConfigurationRequest struct {
 	ClientID                  string                     `json:"clientId"`
 	APIKey                    string                     `json:"apiKey"`
 	Model                     string                     `json:"model"`
+	Models                    []string                   `json:"models,omitempty"`
 	CodexExperimentalSettings *CodexExperimentalSettings `json:"codexExperimentalSettings,omitempty"`
 }
 
@@ -121,6 +122,7 @@ type ProvisionedToolConfigurationRequest struct {
 	ProvisionID               string                     `json:"provisionId"`
 	ClientID                  string                     `json:"clientId"`
 	Model                     string                     `json:"model"`
+	Models                    []string                   `json:"models,omitempty"`
 	CodexExperimentalSettings *CodexExperimentalSettings `json:"codexExperimentalSettings,omitempty"`
 }
 
@@ -895,6 +897,9 @@ func (a *App) ConfigureTool(request ToolConfigurationRequest) ConfigureResult {
 	if !containsModel(validated.Models, request.Model) {
 		return ConfigureResult{FinishedAt: time.Now(), Error: "请选择该 Key 可用的默认模型"}
 	}
+	if clientID == "deepseek-harness" && !modelsAvailable(request.Models, validated.Models) {
+		return ConfigureResult{FinishedAt: time.Now(), Error: "所选模型中包含该 Key 不可用的模型，请重新读取模型列表"}
+	}
 	if clientID == "antigravity-app" {
 		return a.configureAntigravityAppTool(request.APIKey, request.Model, validated.Models)
 	}
@@ -902,6 +907,7 @@ func (a *App) ConfigureTool(request ToolConfigurationRequest) ConfigureResult {
 		APIKey:                    strings.TrimSpace(request.APIKey),
 		Targets:                   []string{clientID},
 		Models:                    map[string]string{clientID: strings.TrimSpace(request.Model)},
+		ModelLists:                map[string][]string{clientID: request.Models},
 		ClaudeDesktopModels:       claudeDesktopModelIDs(validated.Models),
 		CodexExperimentalSettings: request.CodexExperimentalSettings,
 	})
@@ -922,6 +928,9 @@ func (a *App) ConfigureProvisionedTool(request ProvisionedToolConfigurationReque
 	if !containsModel(provision.Models, request.Model) {
 		return ConfigureResult{FinishedAt: time.Now(), Error: "请选择新建 Key 可用的默认模型"}
 	}
+	if clientID == "deepseek-harness" && !modelsAvailable(request.Models, provision.Models) {
+		return ConfigureResult{FinishedAt: time.Now(), Error: "所选模型中包含新建 Key 不可用的模型，请重新创建 Key"}
+	}
 	if clientID == "antigravity-app" {
 		result := a.configureAntigravityAppTool(provision.Key, request.Model, provision.Models)
 		if result.Success {
@@ -935,6 +944,7 @@ func (a *App) ConfigureProvisionedTool(request ProvisionedToolConfigurationReque
 		APIKey:                    provision.Key,
 		Targets:                   []string{clientID},
 		Models:                    map[string]string{clientID: strings.TrimSpace(request.Model)},
+		ModelLists:                map[string][]string{clientID: request.Models},
 		ClaudeDesktopModels:       claudeDesktopModelIDs(provision.Models),
 		CodexExperimentalSettings: request.CodexExperimentalSettings,
 	})
@@ -1262,6 +1272,15 @@ func uniqueModels(models []Model) []Model {
 	}
 	sort.Slice(unique, func(i, j int) bool { return unique[i].ID < unique[j].ID })
 	return unique
+}
+
+func modelsAvailable(selected []string, available []Model) bool {
+	for _, id := range selected {
+		if !containsModel(available, id) {
+			return false
+		}
+	}
+	return true
 }
 
 func containsModel(models []Model, value string) bool {

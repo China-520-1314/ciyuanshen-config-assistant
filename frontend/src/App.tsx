@@ -431,7 +431,7 @@ function App() {
   const [systemThemeMode, setSystemThemeMode] = useState<ResolvedThemeMode>(getSystemThemeMode);
   const [customWallpaper, setCustomWallpaper] = useState(readStoredWallpaper);
   const [environment, setEnvironment] = useState<EnvironmentReport>(mockEnvironment);
-  const [appInfo, setAppInfo] = useState<AppInfo>({ name: '词元神一键配置助手', version: '0.2.63', platform: '', updateManifestUrl: '', gatewayUrl: 'https://api.ciyuanshen.top/v1' });
+  const [appInfo, setAppInfo] = useState<AppInfo>({ name: '词元神一键配置助手', version: '0.2.64', platform: '', updateManifestUrl: '', gatewayUrl: 'https://api.ciyuanshen.top/v1' });
   const [account, setAccount] = useState<AccountState>({ signedIn: false, username: '' });
   const [accountRefreshing, setAccountRefreshing] = useState(false);
   const [toolModels, setToolModels] = useState<Partial<Record<ClientId, Model[]>>>({});
@@ -467,6 +467,7 @@ function App() {
   const [provision, setProvision] = useState<ToolKeyResult | null>(null);
   const [accountKeySource, setAccountKeySource] = useState<'existing' | 'new'>('existing');
   const [setupModel, setSetupModel] = useState('');
+  const [setupModels, setSetupModels] = useState<string[]>([]);
   const [codexServiceTier, setCodexServiceTier] = useState('default');
   const [setupBusy, setSetupBusy] = useState('');
   const [setupMessage, setSetupMessage] = useState<{ tone: NoticeTone; text: string } | null>(null);
@@ -963,6 +964,7 @@ function App() {
     setProvision(null);
     setAccountKeySource('existing');
     setSetupModel('');
+    setSetupModels([]);
     setSetupBusy('');
     setSetupMessage(null);
   }
@@ -997,12 +999,14 @@ function App() {
         setProvision(suggested);
         setSetupValidation({ clientId, models: suggested.models, status: suggested.status, endpoint: suggested.endpoint });
         setSetupModel(defaultModel(clientId, suggested.models, modelByClient[clientId]));
+        setSetupModels([]);
         setSetupMessage({ tone: 'success', text: `检测到已创建的 Key「${suggested.name || '已有 Key'}」，已为你选中` });
       } else {
         setAccountKeySource('new');
         setProvision(null);
         setSetupValidation(null);
         setSetupModel('');
+        setSetupModels([]);
       }
     } catch (error) {
       if (inWails()) {
@@ -1026,6 +1030,7 @@ function App() {
     setProvision(candidate);
     setSetupValidation({ clientId: setup.clientId, models: candidate.models, status: candidate.status, endpoint: candidate.endpoint });
     setSetupModel(defaultModel(setup.clientId, candidate.models, modelByClient[setup.clientId]));
+    setSetupModels([]);
     setSetupMessage({ tone: 'success', text: `已选择 Key「${candidate.name || '已有 Key'}」，请选择默认模型后配置` });
   }
 
@@ -1042,6 +1047,7 @@ function App() {
     setProvision(null);
     setSetupValidation(null);
     setSetupModel('');
+    setSetupModels([]);
     setSetupMessage(null);
   }
 
@@ -1075,6 +1081,7 @@ function App() {
       setSetupValidation({ clientId: setup.clientId, models: next.models, status: next.status, endpoint: next.endpoint });
       const selectedModel = defaultModel(setup.clientId, next.models, modelByClient[setup.clientId]);
       setSetupModel(selectedModel);
+      setSetupModels([]);
       setSetupMessage({ tone: 'success', text: '新的 Key 已创建，请选择默认模型后确认配置' });
     } catch (error) {
       setSetupMessage({ tone: 'error', text: error instanceof Error ? error.message : '创建 Key 失败' });
@@ -1098,9 +1105,11 @@ function App() {
       setProvision(null);
       setSetupValidation(next);
       setSetupModel((current) => defaultModel(setup.clientId, next.models, current || modelByClient[setup.clientId]));
+      setSetupModels([]);
       setSetupMessage({ tone: 'success', text: 'Key 可用，请选择默认模型' });
     } catch (error) {
       setSetupValidation(null);
+      setSetupModels([]);
       setSetupMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Key 检测失败' });
     } finally {
       setSetupBusy('');
@@ -1125,6 +1134,7 @@ function App() {
             provisionId: provision.provisionId,
             clientId: setup.clientId,
             model: setupModel,
+            models: setupModels,
             codexExperimentalSettings: new main.CodexExperimentalSettings({ serviceTier: codexServiceTier }),
           }))
           : mockConfigure(setup.clientId)
@@ -1133,6 +1143,7 @@ function App() {
             clientId: setup.clientId,
             apiKey: setupKey.trim(),
             model: setupModel,
+            models: setupModels,
             codexExperimentalSettings: new main.CodexExperimentalSettings({ serviceTier: codexServiceTier }),
           }))
           : mockConfigure(setup.clientId);
@@ -1416,7 +1427,7 @@ function App() {
 
       {actionNotice && <ActionNotice {...actionNotice} />}
       {releaseAnnouncement && <ReleaseAnnouncementModal update={releaseAnnouncement} onClose={() => { window.localStorage.setItem('ciyuanshen-dismissed-release-announcement', releaseAnnouncement.latestVersion); setReleaseAnnouncement(null); }} onInstall={() => { const announcedUpdate = releaseAnnouncement; setReleaseAnnouncement(null); void installUpdate(announcedUpdate, false); }} />}
-      {setup && <ToolSetupModal setup={setup} account={account} options={toolOptions} group={setupGroup} keyValue={setupKey} showKey={showSetupKey} validation={setupValidation} provision={provision} accountKeySource={accountKeySource} model={setupModel} serviceTier={codexServiceTier} onServiceTierChange={setCodexServiceTier} busy={setupBusy} message={setupMessage} onClose={() => { setSetup(null); resetSetup(); }} onModeChange={switchSetupMode} onGroupChange={(value) => { setAccountKeySource('new'); setSetupGroup(value); setSetupValidation(null); setProvision(null); setSetupModel(''); setSetupMessage(null); }} onKeyChange={(value) => { setSetupKey(value); setSetupValidation(null); setProvision(null); setSetupModel(''); setSetupMessage(null); }} onExistingKeyChange={chooseExistingAccountKey} onAccountKeySourceChange={chooseAccountKeySource} onShowKey={() => setShowSetupKey((current) => !current)} onModelChange={setSetupModel} onCreateKey={() => void createAccountKey()} onValidateKey={() => void validateManualKey()} onConfigure={() => void configureSelectedTool()} onLogin={() => openLogin(setup.clientId)} onReloadGroups={() => void loadToolOptions(setup.clientId)} />}
+      {setup && <ToolSetupModal setup={setup} account={account} options={toolOptions} group={setupGroup} keyValue={setupKey} showKey={showSetupKey} validation={setupValidation} provision={provision} accountKeySource={accountKeySource} model={setupModel} models={setupModels} onModelsChange={setSetupModels} serviceTier={codexServiceTier} onServiceTierChange={setCodexServiceTier} busy={setupBusy} message={setupMessage} onClose={() => { setSetup(null); resetSetup(); }} onModeChange={switchSetupMode} onGroupChange={(value) => { setAccountKeySource('new'); setSetupGroup(value); setSetupValidation(null); setProvision(null); setSetupModel(''); setSetupModels([]); setSetupMessage(null); }} onKeyChange={(value) => { setSetupKey(value); setSetupValidation(null); setProvision(null); setSetupModel(''); setSetupModels([]); setSetupMessage(null); }} onExistingKeyChange={chooseExistingAccountKey} onAccountKeySourceChange={chooseAccountKeySource} onShowKey={() => setShowSetupKey((current) => !current)} onModelChange={setSetupModel} onCreateKey={() => void createAccountKey()} onValidateKey={() => void validateManualKey()} onConfigure={() => void configureSelectedTool()} onLogin={() => openLogin(setup.clientId)} onReloadGroups={() => void loadToolOptions(setup.clientId)} />}
       {configurationClient && <ConfigurationViewerModal clientId={configurationClient} view={configurationView} busy={configurationBusy} error={configurationError} revealSecrets={revealConfigurationSecrets} onClose={() => { setConfigurationClient(null); setConfigurationView(null); setConfigurationError(null); setRevealConfigurationSecrets(false); }} onReload={() => void loadClientConfiguration(configurationClient, revealConfigurationSecrets)} onToggleSecrets={toggleConfigurationSecrets} />}
       {loginOpen && <AccountLoginModal username={loginUsername} password={loginPassword} rememberLogin={rememberLogin} code={twoFactorCode} requiresTwoFactor={Boolean(twoFactorFlow)} showPassword={showLoginPassword} busy={loginBusy} message={loginMessage} onUsername={setLoginUsername} onPassword={setLoginPassword} onRememberLogin={setRememberLogin} onCode={setTwoFactorCode} onTogglePassword={() => setShowLoginPassword((current) => !current)} onClose={() => { setLoginOpen(false); setLoginMessage(null); setTwoFactorFlow(''); }} onSubmit={() => void (twoFactorFlow ? submitTwoFactor() : submitLogin())} onRegister={() => void openExternal(signUpURL)} onForgotPassword={() => void openExternal(forgotPasswordURL)} />}
       {confirmation && <ConfirmModal title={confirmation.title} message={confirmation.message} confirmLabel={confirmation.confirmLabel} tone={confirmation.tone} onCancel={() => settleConfirmation(false)} onConfirm={() => settleConfirmation(true)} />}
@@ -1556,7 +1567,7 @@ function ClientCard({ clientId, status, models, model, modelsLoading, modelError
   </article>;
 }
 
-function ToolSetupModal({ setup, account, options, group, keyValue, showKey, validation, provision, accountKeySource, model, busy, message, serviceTier, onServiceTierChange, onClose, onModeChange, onGroupChange, onKeyChange, onExistingKeyChange, onAccountKeySourceChange, onShowKey, onModelChange, onCreateKey, onValidateKey, onConfigure, onLogin, onReloadGroups }: {
+function ToolSetupModal({ setup, account, options, group, keyValue, showKey, validation, provision, accountKeySource, model, models, onModelsChange, busy, message, serviceTier, onServiceTierChange, onClose, onModeChange, onGroupChange, onKeyChange, onExistingKeyChange, onAccountKeySourceChange, onShowKey, onModelChange, onCreateKey, onValidateKey, onConfigure, onLogin, onReloadGroups }: {
   setup: SetupState;
   serviceTier: string;
   onServiceTierChange: (value: string) => void;
@@ -1569,6 +1580,8 @@ function ToolSetupModal({ setup, account, options, group, keyValue, showKey, val
   provision: ToolKeyResult | null;
   accountKeySource: 'existing' | 'new';
   model: string;
+  models: string[];
+  onModelsChange: (models: string[]) => void;
   busy: string;
   message: { tone: NoticeTone; text: string } | null;
   onClose: () => void;
@@ -1590,7 +1603,9 @@ function ToolSetupModal({ setup, account, options, group, keyValue, showKey, val
   const hasExistingKeys = Boolean(options?.existingKeys?.length);
   const selectedExistingKey = accountKeySource === 'existing' ? provision?.existing ? provision : options?.existingKeys?.[0] : undefined;
   const keyReady = Boolean(validation && validation.models.length > 0);
-  const configurationStep = validation && validation.models.length > 0 ? <div className="model-step"><div className="field-block"><label htmlFor="default-model">默认模型</label><select id="default-model" value={model} onChange={(event) => onModelChange(event.target.value)}>{validation.models.map((option) => <option key={option.id} value={option.id}>{option.id}</option>)}</select></div>{setup.clientId === 'codex' && <div className="field-block"><label htmlFor="codex-service-tier">模型加速</label><select id="codex-service-tier" value={serviceTier} disabled={busy === 'configure'} onChange={(event) => onServiceTierChange(event.target.value)}><option value="default">不开启（标准）</option><option value="fast">Fast · 1.5倍推理速度，2或2.5倍消耗计费</option><option value="ultrafast">UltraFast · 8倍推理速度，6倍消耗计费</option></select><span className="field-note">{serviceTier === 'ultrafast' ? 'UltraFast：8倍推理速度，6倍消耗计费。适用于 GPT-6 Astra、GPT-6.1 Sol。' : serviceTier === 'fast' ? 'Fast：1.5倍推理速度，2或2.5倍消耗计费。' : '默认不开启模型加速。'}</span><span className="field-note">部分分组不支持fast和ultrafast模式，以网站的分组描述和使用日志为准。</span></div>}<div className="model-step-footer"><span>{provision?.existing ? `使用账号已有 Key${provision.name ? `「${provision.name}」` : ''}` : provision ? '新建 Key 已限制为该工具可用模型' : '仅使用当前输入的 Key 完成本次配置'}</span><button className="primary-button" onClick={onConfigure} disabled={busy === 'configure' || !model}><ClipboardCheck size={17} />{busy === 'configure' ? '备份并配置中' : '确认并一键配置'}</button></div></div> : null;
+  const dshModels = setup.clientId === 'deepseek-harness' && validation ? validation.models : [];
+  const applyModelPreset = (family: 'claude' | 'deepseek') => onModelsChange(dshModels.map((item) => item.id).filter((id) => family === 'claude' ? id.toLowerCase().includes('claude') : id.toLowerCase().includes('deepseek')));
+  const configurationStep = validation && validation.models.length > 0 ? <div className="model-step"><div className="field-block"><label htmlFor="default-model">默认模型</label><select id="default-model" value={model} onChange={(event) => onModelChange(event.target.value)}>{validation.models.map((option) => <option key={option.id} value={option.id}>{option.id}</option>)}</select></div>{setup.clientId === 'deepseek-harness' && <div className="field-block"><label>加入模型（可多选）</label><div className="select-row"><button type="button" className="secondary-button compact" onClick={() => applyModelPreset('claude')}>Claude 预设</button><button type="button" className="secondary-button compact" onClick={() => applyModelPreset('deepseek')}>DeepSeek 预设</button><button type="button" className="secondary-button compact" onClick={() => onModelsChange(validation.models.map((item) => item.id))}>全选</button><button type="button" className="secondary-button compact" onClick={() => onModelsChange([])}>清空</button></div><div className="dsh-model-list">{validation.models.map((item) => <label key={item.id}><input type="checkbox" checked={models.includes(item.id)} onChange={(event) => onModelsChange(event.target.checked ? [...models, item.id] : models.filter((id) => id !== item.id))} />{item.id}</label>)}</div><span className="field-note">预设只匹配此 Key 实际可用的模型；默认模型会始终加入列表。</span></div>}{setup.clientId === 'codex' && <div className="field-block"><label htmlFor="codex-service-tier">模型加速</label><select id="codex-service-tier" value={serviceTier} disabled={busy === 'configure'} onChange={(event) => onServiceTierChange(event.target.value)}><option value="default">不开启（标准）</option><option value="fast">Fast · 1.5倍推理速度，2或2.5倍消耗计费</option><option value="ultrafast">UltraFast · 8倍推理速度，6倍消耗计费</option></select><span className="field-note">{serviceTier === 'ultrafast' ? 'UltraFast：8倍推理速度，6倍消耗计费。适用于 GPT-6 Astra、GPT-6.1 Sol。' : serviceTier === 'fast' ? 'Fast：1.5倍推理速度，2或2.5倍消耗计费。' : '默认不开启模型加速。'}</span><span className="field-note">部分分组不支持fast和ultrafast模式，以网站的分组描述和使用日志为准。</span></div>}<div className="model-step-footer"><span>{provision?.existing ? `使用账号已有 Key${provision.name ? `「${provision.name}」` : ''}` : provision ? '新建 Key 已限制为该工具可用模型' : '仅使用当前输入的 Key 完成本次配置'}</span><button className="primary-button" onClick={onConfigure} disabled={busy === 'configure' || !model}><ClipboardCheck size={17} />{busy === 'configure' ? '备份并配置中' : '确认并一键配置'}</button></div></div> : null;
   const showExistingConfigurationStep = setup.mode === 'account' && accountKeySource === 'existing' && Boolean(provision?.existing);
   const showNewConfigurationStep = setup.mode === 'account' && accountKeySource === 'new' && Boolean(provision && !provision.existing);
   return <div className="modal-backdrop" role="presentation"><section className={`setup-modal ${setup.mode === 'account' ? 'account-setup-modal' : ''}`} role="dialog" aria-modal="true" aria-labelledby="setup-title">

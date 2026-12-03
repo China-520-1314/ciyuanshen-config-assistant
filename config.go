@@ -92,7 +92,8 @@ func buildConfiguration(request ConfigurationRequest) ([]fileOperation, []string
 		case "hermes":
 			targetOperations, err = configureHermes(home, key, model)
 		case "deepseek-harness":
-			targetOperations, err = configureDeepSeekHarness(home, key, model)
+			selectedModels := append([]string{model}, request.ModelLists[target]...)
+			targetOperations, err = configureDeepSeekHarness(home, key, model, selectedModels...)
 		case "pi":
 			targetOperations, err = configurePi(home, key, model)
 		case "mcode":

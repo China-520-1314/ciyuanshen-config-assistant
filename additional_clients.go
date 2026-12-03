@@ -155,7 +155,8 @@ func dshProvider(home string) (map[string]any, error) {
 	}
 	return nil, errors.New("未找到 DeepSeek Harness 词元神服务商")
 }
-func configureDeepSeekHarness(home, key, model string) ([]fileOperation, error) {
+func configureDeepSeekHarness(home, key, model string, selectedModels ...string) ([]fileOperation, error) {
+	models := uniqueStrings(append([]string{strings.TrimSpace(model)}, selectedModels...))
 	homePatch := filepath.Join(dshRoot(home), "cordis.patch.yml")
 	if text, err := readTextOrEmpty(homePatch); err != nil {
 		return nil, err
@@ -194,7 +195,13 @@ func configureDeepSeekHarness(home, key, model string) ([]fileOperation, error) 
 			return nil, err
 		}
 		var provider yaml.Node
-		if err = provider.Encode(map[string]any{"displayName": "词元神", "api": "openai-completions", "baseURL": defaultGatewayURL, "apiKeyEnv": dshKeyReference, "models": []any{map[string]any{"id": model}}}); err != nil {
+		modelEntries := make([]any, 0, len(models))
+		for _, id := range models {
+			if strings.TrimSpace(id) != "" {
+				modelEntries = append(modelEntries, map[string]any{"id": id})
+			}
+		}
+		if err = provider.Encode(map[string]any{"displayName": "词元神", "api": "openai-completions", "baseURL": defaultGatewayURL, "apiKeyEnv": dshKeyReference, "models": modelEntries}); err != nil {
 			return nil, err
 		}
 		if err = yamlSetValue(providers, managedProviderName, &provider); err != nil {

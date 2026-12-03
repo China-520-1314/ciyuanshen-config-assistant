@@ -1,3 +1,9 @@
+# v0.2.64 · DeepSeek Harness Claude / DeepSeek 多模型预设
+
+- DeepSeek Harness 一键配置支持一次加入多个当前 Key 可用模型，并单独选择默认模型。
+- 提供 Claude、DeepSeek 快捷预设，自动筛选 Key 实际可用的对应模型；支持全选和清空。
+- 按 CC-Switch 最新版核对 Harness 原生 `models` 数组和独立凭据引用写入方式。
+
 # v0.2.63 · 版本公告与配置方式优化
 
 - 启动发现新版本时显示公告弹窗，正文展示 GitHub Release 中撰写的本次更新内容，用户可稍后提醒或立即更新。

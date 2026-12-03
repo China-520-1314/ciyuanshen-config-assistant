@@ -20,7 +20,7 @@
 - Antigravity APP（桌面版）
 - Oh My Pi（omp）
 
-新增客户端配置格式参考 [CC-Switch 的 e217bfc 版本](https://github.com/farion1231/cc-switch/tree/e217bfcbbbbbf82f4619ab62f08fb002635b7858)，使用独立 Go 实现。
+新增客户端配置格式参考 [CC-Switch](https://github.com/farion1231/cc-switch)，使用独立 Go 实现。DeepSeek Harness 支持 Claude、DeepSeek 快捷模型预设和多模型写入，模型取自当前 Key 的可用列表。
 
 DeepSeek Harness 会同时配置 web、desktop，以及已初始化的 headless/acp profile；SDK profile 保持原生管理。Key 写入 `$DSH_HOME/.credentials.yaml` 的独立 `CIYUANSHEN_DSH_API_KEY` 引用，保留原生登录记录、其他供应商和插件。home 级补丁覆盖 profile 时会拒绝写入并提示具体文件。
 

@@ -38,7 +38,7 @@ const (
 
 // appVersion is a variable so release builds can inject their tag with
 // -ldflags "-X main.appVersion=..." while local builds keep a useful default.
-var appVersion = "0.2.63"
+var appVersion = "0.2.64"
 
 type InstallUpdateResult struct {
 	Success     bool   `json:"success"`
@@ -133,6 +133,7 @@ type ConfigurationRequest struct {
 	APIKey                    string                     `json:"apiKey"`
 	Targets                   []string                   `json:"targets"`
 	Models                    map[string]string          `json:"models"`
+	ModelLists                map[string][]string        `json:"modelLists,omitempty"`
 	ClaudeDesktopModels       []string                   `json:"claudeDesktopModels,omitempty"`
 	CodexExperimentalSettings *CodexExperimentalSettings `json:"codexExperimentalSettings,omitempty"`
 }

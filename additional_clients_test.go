@@ -93,7 +93,7 @@ func TestDeepSeekHarnessPreservesNativePluginsAndCredentials(t *testing.T) {
 	if err := atomicWrite(headless, []byte("[]\n")); err != nil {
 		t.Fatal(err)
 	}
-	ops, err := configureDeepSeekHarness(home, "new-key", "deepseek-v4")
+	ops, err := configureDeepSeekHarness(home, "new-key", "deepseek-v4", "claude-sonnet-4-5", "deepseek-v4", "claude-opus-4-5")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,6 +108,22 @@ func TestDeepSeekHarnessPreservesNativePluginsAndCredentials(t *testing.T) {
 	content, _ := os.ReadFile(paths[0])
 	if !strings.Contains(string(content), "!!js") || !strings.Contains(string(content), "retryPolicy") || !strings.Contains(string(content), "native:") {
 		t.Fatalf("native content lost: %s", content)
+	}
+	var profile []map[string]any
+	if err := yaml.Unmarshal(content, &profile); err != nil {
+		t.Fatal(err)
+	}
+	var models []any
+	for _, plugin := range profile {
+		if plugin["id"] == "llm-pi-ai" {
+			config := plugin["config"].(map[string]any)
+			providers := config["providers"].(map[string]any)
+			provider := providers[managedProviderName].(map[string]any)
+			models = provider["models"].([]any)
+		}
+	}
+	if len(models) != 3 {
+		t.Fatalf("expected deduplicated Claude and DeepSeek models, got %#v", models)
 	}
 	creds, err := readYAMLMap(credential)
 	if err != nil {
