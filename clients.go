@@ -31,11 +31,11 @@ func clientDefinitions() []clientDefinition {
 		{ID: "claude", Name: "Claude Code CLI/插件", Commands: []string{"claude"}, Kind: configJSON, NPMPackage: "@anthropic-ai/claude-code", DownloadURL: "https://docs.anthropic.com/en/docs/claude-code/setup", Paths: func(home string) []string {
 			return []string{filepath.Join(home, ".claude", "settings.json"), filepath.Join(home, ".claude", "claude.json")}
 		}},
-		{ID: "claude-desktop", Name: "Claude Code客户端", ExecutablePaths: claudeDesktopExecutablePaths, Kind: configJSON, Paths: claudeDesktopConfigPaths, Supported: claudeDesktopSupported, DownloadURL: "https://claude.com/download", RestartMode: toolRestartDesktopApplication},
+		{ID: "claude-desktop", Name: "Claude Desktop", ExecutablePaths: claudeDesktopExecutablePaths, Kind: configJSON, Paths: claudeDesktopConfigPaths, Supported: claudeDesktopSupported, DownloadURL: "https://claude.com/download", RestartMode: toolRestartDesktopApplication},
 		{ID: "gemini", Name: "Gemini CLI", Commands: []string{"gemini"}, Kind: configEnv, NPMPackage: "@google/gemini-cli", DownloadURL: "https://github.com/google-gemini/gemini-cli", Paths: func(home string) []string {
 			return []string{filepath.Join(home, ".gemini", ".env")}
 		}},
-		{ID: "grok", Name: "Grok Build", Commands: []string{"grok", "grok-build"}, Kind: configTOML, NPMPackage: "@xai-official/grok", DownloadURL: "https://x.ai/grok", Paths: func(home string) []string {
+		{ID: "grok", Name: "Grok Build", Commands: []string{"grok", "grok-build"}, Kind: configTOML, NPMPackage: "@xai-official/grok", DownloadURL: "https://github.com/xai-org/grok-1", Paths: func(home string) []string {
 			return []string{filepath.Join(home, ".grok", "config.toml")}
 		}},
 		{ID: "opencode", Name: "OpenCode", Commands: []string{"opencode"}, Kind: configJSON5, NPMPackage: "opencode-ai", DownloadURL: "https://opencode.ai/docs", Paths: opencodePaths},

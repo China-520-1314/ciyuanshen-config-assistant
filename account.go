@@ -897,7 +897,7 @@ func (a *App) ConfigureTool(request ToolConfigurationRequest) ConfigureResult {
 	if !containsModel(validated.Models, request.Model) {
 		return ConfigureResult{FinishedAt: time.Now(), Error: "请选择该 Key 可用的默认模型"}
 	}
-	if clientID == "deepseek-harness" && !modelsAvailable(request.Models, validated.Models) {
+	if !modelsAvailable(request.Models, validated.Models) {
 		return ConfigureResult{FinishedAt: time.Now(), Error: "所选模型中包含该 Key 不可用的模型，请重新读取模型列表"}
 	}
 	if clientID == "antigravity-app" {
@@ -928,7 +928,7 @@ func (a *App) ConfigureProvisionedTool(request ProvisionedToolConfigurationReque
 	if !containsModel(provision.Models, request.Model) {
 		return ConfigureResult{FinishedAt: time.Now(), Error: "请选择新建 Key 可用的默认模型"}
 	}
-	if clientID == "deepseek-harness" && !modelsAvailable(request.Models, provision.Models) {
+	if !modelsAvailable(request.Models, provision.Models) {
 		return ConfigureResult{FinishedAt: time.Now(), Error: "所选模型中包含新建 Key 不可用的模型，请重新创建 Key"}
 	}
 	if clientID == "antigravity-app" {

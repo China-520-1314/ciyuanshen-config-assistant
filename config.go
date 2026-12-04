@@ -82,28 +82,28 @@ func buildConfiguration(request ConfigurationRequest) ([]fileOperation, []string
 		case "codex":
 			targetOperations, err = configureCodexWithSettings(home, key, model, codexSettings)
 		case "gemini":
-			targetOperations, err = configureGemini(home, key, model)
+			targetOperations, err = configureGemini(home, key, model, request.ModelLists[target]...)
 		case "grok":
 			targetOperations, err = configureGrok(home, key, model)
 		case "opencode":
-			targetOperations, err = configureOpenCode(home, key, model)
+			targetOperations, err = configureOpenCode(home, key, model, request.ModelLists[target]...)
 		case "openclaw":
-			targetOperations, err = configureOpenClaw(home, key, model)
+			targetOperations, err = configureOpenClaw(home, key, model, request.ModelLists[target]...)
 		case "hermes":
-			targetOperations, err = configureHermes(home, key, model)
+			targetOperations, err = configureHermes(home, key, model, request.ModelLists[target]...)
 		case "deepseek-harness":
 			selectedModels := append([]string{model}, request.ModelLists[target]...)
 			targetOperations, err = configureDeepSeekHarness(home, key, model, selectedModels...)
 		case "pi":
-			targetOperations, err = configurePi(home, key, model)
+			targetOperations, err = configurePi(home, key, model, request.ModelLists[target]...)
 		case "mcode":
-			targetOperations, err = configureMCode(home, key, model)
+			targetOperations, err = configureMCode(home, key, model, request.ModelLists[target]...)
 		case "kimi":
-			targetOperations, err = configureKimi(home, key, model)
+			targetOperations, err = configureKimi(home, key, model, request.ModelLists[target]...)
 		case "antigravity":
 			targetOperations, err = configureAntigravity(home, key, model)
 		case "omp":
-			targetOperations, err = configureOMP(home, key, model)
+			targetOperations, err = configureOMP(home, key, model, request.ModelLists[target]...)
 		default:
 			return nil, nil, fmt.Errorf("不支持的工具：%s", rawTarget)
 		}
@@ -119,6 +119,28 @@ func buildConfiguration(request ConfigurationRequest) ([]fileOperation, []string
 		return nil, nil, errors.New("没有可写入的配置")
 	}
 	return operations, uniqueStrings(warnings), nil
+}
+
+func selectedConfigurationModels(defaultModel string, selected ...string) []string {
+	models := uniqueStrings(append([]string{strings.TrimSpace(defaultModel)}, selected...))
+	return models
+}
+
+func modelListEntries(defaultModel string, selected ...string) []any {
+	models := selectedConfigurationModels(defaultModel, selected...)
+	entries := make([]any, 0, len(models))
+	for _, model := range models {
+		entries = append(entries, map[string]any{"id": model, "name": model})
+	}
+	return entries
+}
+
+func modelMapEntries(defaultModel string, selected ...string) map[string]any {
+	models := make(map[string]any)
+	for _, model := range selectedConfigurationModels(defaultModel, selected...) {
+		models[model] = map[string]any{}
+	}
+	return models
 }
 
 func clientDisplayName(id string) string {
@@ -889,14 +911,14 @@ var geminiCLIDynamicFlashModels = []string{
 }
 
 // Gemini CLI's legacy resolver rewrites unknown Flash model IDs to gemini-3.5-flash.
-func configureGeminiModelCompatibility(settings map[string]any, selectedModel string) {
+func configureGeminiModelCompatibility(settings map[string]any, selectedModel string, selectedModels ...string) {
 	experimental := ensureMap(settings, "experimental")
 	experimental["dynamicModelConfiguration"] = true
 
 	modelConfigs := ensureMap(settings, "modelConfigs")
 	aliases := ensureMap(modelConfigs, "customAliases")
 	definitions := ensureMap(modelConfigs, "modelDefinitions")
-	for _, model := range geminiCLICompatibleModels(selectedModel) {
+	for _, model := range geminiCLICompatibleModels(selectedModel, selectedModels...) {
 		alias := ensureMap(aliases, model)
 		alias["extends"] = "chat-base-3"
 		modelConfig := ensureMap(alias, "modelConfig")
@@ -914,11 +936,13 @@ func configureGeminiModelCompatibility(settings map[string]any, selectedModel st
 	}
 }
 
-func geminiCLICompatibleModels(selectedModel string) []string {
+func geminiCLICompatibleModels(selectedModel string, selectedModels ...string) []string {
 	models := append([]string{}, geminiCLIDynamicFlashModels...)
-	selectedModel = strings.TrimSpace(selectedModel)
-	if geminiCLIRequiresModelCompatibility(selectedModel) {
-		models = append(models, selectedModel)
+	for _, selectedModel := range append([]string{selectedModel}, selectedModels...) {
+		selectedModel = strings.TrimSpace(selectedModel)
+		if geminiCLIRequiresModelCompatibility(selectedModel) {
+			models = append(models, selectedModel)
+		}
 	}
 	return uniqueStrings(models)
 }
@@ -957,7 +981,7 @@ func geminiCLIModelCompatibilityConfigured(settings map[string]any, model string
 	return ok && definition["isVisible"] == true
 }
 
-func configureGemini(home, key, model string) ([]fileOperation, error) {
+func configureGemini(home, key, model string, selected ...string) ([]fileOperation, error) {
 	envPath := filepath.Join(home, ".gemini", ".env")
 	envContent, err := readTextOrEmpty(envPath)
 	if err != nil {
@@ -978,7 +1002,7 @@ func configureGemini(home, key, model string) ([]fileOperation, error) {
 	security := ensureMap(settings, "security")
 	auth := ensureMap(security, "auth")
 	auth["selectedType"] = "gemini-api-key"
-	configureGeminiModelCompatibility(settings, model)
+	configureGeminiModelCompatibility(settings, model, selected...)
 	settingsContent, err := marshalJSON(settings)
 	if err != nil {
 		return nil, fmt.Errorf("生成 Gemini 设置失败：%w", err)
@@ -1013,13 +1037,17 @@ func configureGrok(home, key, model string) ([]fileOperation, error) {
 	return []fileOperation{newOperation("grok", path, configTOML, content)}, nil
 }
 
-func configureOpenCode(home, key, model string) ([]fileOperation, error) {
+func configureOpenCode(home, key, model string, selected ...string) ([]fileOperation, error) {
 	path := firstClientPath("opencode", home)
 	root, err := readJSON5Map(path)
 	if err != nil {
 		return nil, fmt.Errorf("读取 OpenCode 配置失败：%w", err)
 	}
 	providers := ensureMap(root, "provider")
+	modelCatalog := make(map[string]any)
+	for _, modelID := range selectedConfigurationModels(model, selected...) {
+		modelCatalog[modelID] = map[string]any{"name": modelID}
+	}
 	providers[managedProviderName] = map[string]any{
 		"npm":  "@ai-sdk/openai-compatible",
 		"name": "词元神",
@@ -1027,9 +1055,7 @@ func configureOpenCode(home, key, model string) ([]fileOperation, error) {
 			"baseURL": defaultGatewayURL,
 			"apiKey":  key,
 		},
-		"models": map[string]any{
-			model: map[string]any{"name": model},
-		},
+		"models": modelCatalog,
 	}
 	root["model"] = managedProviderName + "/" + model
 	content, err := marshalJSON(root)
@@ -1039,7 +1065,7 @@ func configureOpenCode(home, key, model string) ([]fileOperation, error) {
 	return []fileOperation{newOperation("opencode", path, configJSON5, content)}, nil
 }
 
-func configureOpenClaw(home, key, model string) ([]fileOperation, error) {
+func configureOpenClaw(home, key, model string, selected ...string) ([]fileOperation, error) {
 	path := firstClientPath("openclaw", home)
 	root, err := readJSON5Map(path)
 	if err != nil {
@@ -1054,7 +1080,7 @@ func configureOpenClaw(home, key, model string) ([]fileOperation, error) {
 		"baseUrl": defaultGatewayURL,
 		"apiKey":  key,
 		"api":     "openai-completions",
-		"models":  []any{map[string]any{"id": model, "name": model}},
+		"models":  modelListEntries(model, selected...),
 	}
 	agents := ensureMap(root, "agents")
 	defaults := ensureMap(agents, "defaults")
@@ -1067,7 +1093,7 @@ func configureOpenClaw(home, key, model string) ([]fileOperation, error) {
 	return []fileOperation{newOperation("openclaw", path, configJSON5, content)}, nil
 }
 
-func configureHermes(home, key, model string) ([]fileOperation, error) {
+func configureHermes(home, key, model string, selected ...string) ([]fileOperation, error) {
 	path := firstClientPath("hermes", home)
 	root, err := readYAMLMap(path)
 	if err != nil {
@@ -1080,7 +1106,7 @@ func configureHermes(home, key, model string) ([]fileOperation, error) {
 		"api_key":  key,
 		"api_mode": "chat_completions",
 		"model":    model,
-		"models":   map[string]any{model: map[string]any{}},
+		"models":   modelMapEntries(model, selected...),
 	}
 	updated := false
 	for index, entry := range providers {
@@ -1104,14 +1130,14 @@ func configureHermes(home, key, model string) ([]fileOperation, error) {
 	return []fileOperation{newOperation("hermes", path, configYAML, content)}, nil
 }
 
-func configurePi(home, key, model string) ([]fileOperation, error) {
+func configurePi(home, key, model string, selected ...string) ([]fileOperation, error) {
 	path := piPaths(home)[0]
 	root, err := readJSON5Map(path)
 	if err != nil {
 		return nil, err
 	}
 	providers := ensureMap(root, "providers")
-	providers[managedProviderName] = map[string]any{"baseUrl": defaultGatewayURL, "api": "openai-completions", "apiKey": literalPiKey(key), "models": []any{map[string]any{"id": model, "name": model}}}
+	providers[managedProviderName] = map[string]any{"baseUrl": defaultGatewayURL, "api": "openai-completions", "apiKey": literalPiKey(key), "models": modelListEntries(model, selected...)}
 	content, err := marshalJSON(root)
 	if err != nil {
 		return nil, err
@@ -1130,14 +1156,14 @@ func configurePi(home, key, model string) ([]fileOperation, error) {
 	return []fileOperation{newOperation("pi", path, configJSON5, content), newOperation("pi", settingsPath, configJSON5, settingsContent)}, nil
 }
 
-func configureMCode(home, key, model string) ([]fileOperation, error) {
+func configureMCode(home, key, model string, selected ...string) ([]fileOperation, error) {
 	path := firstClientPath("mcode", home)
 	root, err := readYAMLMap(path)
 	if err != nil {
 		return nil, err
 	}
 	providers := ensureYAMLMap(root, "custom_provider")
-	providers[managedProviderName] = map[string]any{"kind": "custom", "name": "词元神", "api": "openai-completions", "options": map[string]any{"baseURL": defaultGatewayURL, "apiKey": key}, "models": map[string]any{model: map[string]any{"name": model}}}
+	providers[managedProviderName] = map[string]any{"kind": "custom", "name": "词元神", "api": "openai-completions", "options": map[string]any{"baseURL": defaultGatewayURL, "apiKey": key}, "models": modelMapEntries(model, selected...)}
 	root["defaultModel"] = "custom_provider:" + managedProviderName + "/" + model
 	content, err := yaml.Marshal(root)
 	if err != nil {
@@ -1146,7 +1172,7 @@ func configureMCode(home, key, model string) ([]fileOperation, error) {
 	return []fileOperation{newOperation("mcode", path, configYAML, content)}, nil
 }
 
-func configureKimi(home, key, model string) ([]fileOperation, error) {
+func configureKimi(home, key, model string, selected ...string) ([]fileOperation, error) {
 	path := firstClientPath("kimi", home)
 	root, err := readTOMLMap(path)
 	if err != nil {
@@ -1156,7 +1182,9 @@ func configureKimi(home, key, model string) ([]fileOperation, error) {
 	providers[managedProviderName] = map[string]any{"type": "openai", "base_url": defaultGatewayURL, "api_key": key}
 	models := ensureMap(root, "models")
 	modelKey := managedProviderName + "/" + model
-	models[modelKey] = map[string]any{"provider": managedProviderName, "model": model, "max_context_size": 128000}
+	for _, modelID := range selectedConfigurationModels(model, selected...) {
+		models[managedProviderName+"/"+modelID] = map[string]any{"provider": managedProviderName, "model": modelID, "max_context_size": 128000}
+	}
 	root["default_model"] = modelKey
 	content, err := marshalTOML(root)
 	if err != nil {
@@ -1165,7 +1193,7 @@ func configureKimi(home, key, model string) ([]fileOperation, error) {
 	return []fileOperation{newOperation("kimi", path, configTOML, content)}, nil
 }
 
-func configureOMP(home, key, model string) ([]fileOperation, error) {
+func configureOMP(home, key, model string, selected ...string) ([]fileOperation, error) {
 	paths := ompPaths(home)
 	if len(paths) == 0 {
 		return nil, errors.New("Oh My Pi profile 名称无效")
@@ -1181,7 +1209,7 @@ func configureOMP(home, key, model string) ([]fileOperation, error) {
 		return nil, err
 	}
 	providers := ensureYAMLMap(root, "providers")
-	providers[managedProviderName] = map[string]any{"baseUrl": defaultGatewayURL, "apiKey": key, "api": "openai-completions", "models": []any{map[string]any{"id": model, "name": model}}}
+	providers[managedProviderName] = map[string]any{"baseUrl": defaultGatewayURL, "apiKey": key, "api": "openai-completions", "models": modelListEntries(model, selected...)}
 	content, err := yaml.Marshal(root)
 	if err != nil {
 		return nil, err

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -175,6 +177,70 @@ func TestAdditionalClientsNativeShapes(t *testing.T) {
 	if err := validateAdditionalConfigurationPaths(home, "omp"); err == nil {
 		t.Fatal("invalid profile accepted")
 	}
+}
+
+func TestAdditionalClientsWriteSelectedModelCatalog(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("OMP_PROFILE", "")
+	t.Setenv("PI_PROFILE", "")
+	t.Setenv("PI_CONFIG_DIR", "")
+	selected := []string{"model-default", "model-secondary"}
+
+	checks := []struct {
+		name string
+		call func() ([]fileOperation, error)
+		read func([]byte) ([]string, error)
+	}{
+		{name: "pi", call: func() ([]fileOperation, error) { return configurePi(home, "key", selected[0], selected[1]) }, read: func(data []byte) ([]string, error) {
+			var root map[string]any
+			if err := json.Unmarshal(data, &root); err != nil {
+				return nil, err
+			}
+			provider := root["providers"].(map[string]any)[managedProviderName].(map[string]any)
+			return modelIDsFromList(provider["models"]), nil
+		}},
+		{name: "omp", call: func() ([]fileOperation, error) { return configureOMP(home, "key", selected[0], selected[1]) }, read: func(data []byte) ([]string, error) {
+			var root map[string]any
+			if err := yaml.Unmarshal(data, &root); err != nil {
+				return nil, err
+			}
+			return modelIDsFromList(root["providers"].(map[string]any)[managedProviderName].(map[string]any)["models"]), nil
+		}},
+	}
+	for _, check := range checks {
+		t.Run(check.name, func(t *testing.T) {
+			ops, err := check.call()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var catalog []string
+			for _, op := range ops {
+				if strings.Contains(op.Path, "settings.json") {
+					continue
+				}
+				catalog, err = check.read(op.Content)
+				if err != nil {
+					t.Fatal(err)
+				}
+				break
+			}
+			if strings.Join(catalog, ",") != strings.Join(selected, ",") {
+				t.Fatalf("catalog = %v, want %v", catalog, selected)
+			}
+		})
+	}
+}
+
+func modelIDsFromList(value any) []string {
+	entries, _ := value.([]any)
+	models := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if model, ok := entry.(map[string]any); ok {
+			models = append(models, fmt.Sprint(model["id"]))
+		}
+	}
+	return models
 }
 
 func TestPiCredentialIsLiteral(t *testing.T) {

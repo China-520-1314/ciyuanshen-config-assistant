@@ -127,7 +127,7 @@ func TestConfigureGeminiUpdatesEnvWithoutDroppingComments(t *testing.T) {
 	writeFixture(t, envPath, "# keep this comment\nGEMINI_API_KEY=old\nOTHER=value\n")
 	writeFixture(t, settingsPath, `{"mcpServers":{"local":{"command":"demo"}},"modelConfigs":{"customAliases":{"keep":{"modelConfig":{"model":"keep"}}}}}`)
 
-	operations, err := configureGemini(home, "key with space", "gemini-3.8-flash")
+	operations, err := configureGemini(home, "key with space", "gemini-3.8-flash", "gemini-3.9-flash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestConfigureGeminiUpdatesEnvWithoutDroppingComments(t *testing.T) {
 	if _, ok := settings["mcpServers"]; !ok {
 		t.Fatal("existing Gemini settings were dropped")
 	}
-	assertGeminiCLIModelCompatibility(t, settings, "gemini-3.7-flash", "gemini-3.8-flash")
+	assertGeminiCLIModelCompatibility(t, settings, "gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.9-flash")
 	modelConfigs := settings["modelConfigs"].(map[string]any)
 	aliases := modelConfigs["customAliases"].(map[string]any)
 	if _, ok := aliases["keep"]; !ok {
