@@ -1,3 +1,10 @@
+# v0.2.66 · 多客户端模型目录与界面更新
+
+- 为 Gemini CLI、OpenCode、OpenClaw、Hermes、DeepSeek Harness、Pi、MCode、Kimi Code 和 Oh My Pi 增加原生模型目录多选，并允许单独设置默认模型；配置前校验所选模型属于当前 Key。
+- 更新 Claude Desktop 客户端名称与 Grok 官方项目入口。
+- 刷新桌面工作台样式，改善导航、工具卡片、表单、弹窗、深色模式与窄屏布局。
+- Windows 与 macOS 发布构建串行执行，Go 编译并发限制为 6。
+
 # v0.2.65 · DeepSeek Harness Claude / DeepSeek 多模型预设
 
 - DeepSeek Harness 一键配置支持一次加入多个当前 Key 可用模型，并单独选择默认模型。

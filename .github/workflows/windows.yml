@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 env:
-  GOMAXPROCS: "4"
-  GOFLAGS: "-p=4"
+  GOMAXPROCS: "6"
+  GOFLAGS: "-p=6"
 
 jobs:
   build-windows:
