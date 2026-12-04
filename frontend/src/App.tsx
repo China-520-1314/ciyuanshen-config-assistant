@@ -60,6 +60,7 @@ import chinaWallpaper from './assets/themes/China.png';
 import animeBoyWallpaper from './assets/themes/二次元男.png';
 import animeGirlWallpaper from './assets/themes/二次元女.png';
 import './App.css';
+import './design-refresh.css';
 import ModelRouter from './ModelRouter';
 import CodexSkins from './CodexSkins';
 import {
