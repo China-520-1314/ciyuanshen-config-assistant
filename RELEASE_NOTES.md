@@ -1,3 +1,9 @@
+# v0.2.67 · 修复 macOS Codex 密钥环境变量错误
+
+- Codex 一键配置清除 provider 中错误的 `env_key`，避免把 API Key 当作环境变量名读取。
+- API Key 继续写入 Codex `auth.json` 的 `OPENAI_API_KEY` 字段。
+- Windows 与 macOS 发布构建串行执行，Go 编译并发限制为 6。
+
 # v0.2.66 · 多客户端模型目录与界面更新
 
 - 为 Gemini CLI、OpenCode、OpenClaw、Hermes、DeepSeek Harness、Pi、MCode、Kimi Code 和 Oh My Pi 增加原生模型目录多选，并允许单独设置默认模型；配置前校验所选模型属于当前 Key。

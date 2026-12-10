@@ -326,6 +326,28 @@ use_history_notes_extension = true
 	}
 }
 
+func TestCodexConfigurationDoesNotTreatAPIKeyAsEnvironmentVariableName(t *testing.T) {
+	home := isolateHome(t)
+	key := "sk-test-key"
+	path := filepath.Join(home, ".codex", "config.toml")
+	writeFixture(t, path, "[model_providers.ciyuanshen]\nname = \"ciyuanshen\"\nenv_key = \""+key+"\"\n")
+	operations, err := configureCodex(home, key, "gpt-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := string(operationFor(t, operations, path).Content)
+	if strings.Contains(config, "env_key") || strings.Contains(config, key) {
+		t.Fatalf("API key was left as an environment variable name:\n%s", config)
+	}
+	var auth map[string]string
+	if err := json.Unmarshal(operationFor(t, operations, filepath.Join(home, ".codex", "auth.json")).Content, &auth); err != nil {
+		t.Fatal(err)
+	}
+	if auth["OPENAI_API_KEY"] != key {
+		t.Fatalf("API key missing from auth.json: %#v", auth)
+	}
+}
+
 func TestCodexFastTierRequiresExplicitOptIn(t *testing.T) {
 	for _, existing := range []string{"", "service_tier = \"fast\"\n", "service_tier = \"flex\"\nservice_tier = \"fast\"\n"} {
 		for _, enabled := range []bool{false, true} {

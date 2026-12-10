@@ -628,6 +628,10 @@ func codexDesktopBlockLines(existing []string) []string {
 			continue
 		}
 		key, _, ok := codexAssignment(line)
+		if ok && key == "env_key" {
+			// Codex treats env_key as an environment variable name, not an API key.
+			continue
+		}
 		if ok && managed[key] {
 			if key != "followUpQueueMode" {
 				// Parse the complete assignment so multiline arrays/strings are
@@ -715,6 +719,10 @@ func codexProviderBlockLines(existing []string, providerName string) []string {
 			continue
 		}
 		key, _, ok := codexAssignment(line)
+		if ok && key == "env_key" {
+			// Codex treats env_key as an environment variable name, not an API key.
+			continue
+		}
 		if ok && managed[key] {
 			if present[key] {
 				continue
@@ -843,7 +851,7 @@ func splitCodexInlineTable(value string) []string {
 
 func codexProviderManagedField(key string) bool {
 	switch key {
-	case "name", "base_url", "wire_api", "requires_openai_auth":
+	case "name", "base_url", "wire_api", "requires_openai_auth", "env_key":
 		return true
 	default:
 		return false
