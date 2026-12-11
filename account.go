@@ -553,10 +553,6 @@ func (a *App) CreateToolKey(request ToolKeyRequest) (ToolKeyResult, error) {
 		return ToolKeyResult{}, errors.New("所选分组不支持该工具或已不可用")
 	}
 
-	modelNames := make([]string, 0, len(selected.Models))
-	for _, model := range selected.Models {
-		modelNames = append(modelNames, model.ID)
-	}
 	before, err := a.fetchAccountTokens(accessToken)
 	if err != nil {
 		return ToolKeyResult{}, fmt.Errorf("读取账号已有 Key 失败：%w", err)
@@ -566,12 +562,14 @@ func (a *App) CreateToolKey(request ToolKeyRequest) (ToolKeyResult, error) {
 		knownIDs[token.ID] = true
 	}
 	createPayload := map[string]any{
-		"name":                 automaticToolKeyName,
-		"remain_quota":         0,
-		"expired_time":         -1,
-		"unlimited_quota":      true,
-		"model_limits_enabled": true,
-		"model_limits":         strings.Join(modelNames, ","),
+		"name":            automaticToolKeyName,
+		"remain_quota":    0,
+		"expired_time":    -1,
+		"unlimited_quota": true,
+		// Leave model limits empty so one-click setup keys can use every model
+		// available to the selected group.
+		"model_limits_enabled": false,
+		"model_limits":         "",
 		"allow_ips":            "",
 		"group":                groupName,
 		"auto_groups":          []string{},

@@ -431,8 +431,8 @@ func TestCreateToolKeyAcceptsSuccessfulResponseWithoutID(t *testing.T) {
 	if createPayload["name"] != automaticToolKeyName {
 		t.Fatalf("create name = %#v, want %q", createPayload["name"], automaticToolKeyName)
 	}
-	if _, ok := createPayload["model_limits_enabled"].(bool); !ok {
-		t.Fatalf("create payload missing model limits: %#v", createPayload)
+	if enabled, ok := createPayload["model_limits_enabled"].(bool); !ok || enabled || createPayload["model_limits"] != "" {
+		t.Fatalf("create payload should leave model limits unrestricted: %#v", createPayload)
 	}
 	if listCalls != 2 {
 		t.Fatalf("token list calls = %d, want before/after", listCalls)
@@ -604,8 +604,8 @@ func TestCodexOptionsHideImageGroupsAndCreateAutoKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if createPayload["group"] != "auto" || createPayload["model_limits"] != "gpt-5.6-sol" || key.Group != "auto" || len(key.Models) != 1 {
-		t.Fatalf("auto key not configured for Codex conversations: payload=%#v result=%#v", createPayload, key)
+	if createPayload["group"] != "auto" || createPayload["model_limits_enabled"] != false || createPayload["model_limits"] != "" || key.Group != "auto" {
+		t.Fatalf("auto key should have unrestricted models: payload=%#v result=%#v", createPayload, key)
 	}
 	if _, err := app.CreateToolKey(ToolKeyRequest{ClientID: "codex", Group: "gpt-image-2生图专用"}); err == nil {
 		t.Fatal("image group accepted for Codex key creation")
