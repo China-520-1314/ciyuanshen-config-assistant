@@ -52,6 +52,38 @@ func TestBackupAndRestoreRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCodexAPISwitchBackupRestoresOfficialLogin(t *testing.T) {
+	home := isolateHome(t)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	authPath := filepath.Join(home, ".codex", "auth.json")
+	login := `{"auth_mode":"chatgpt","tokens":{"access_token":"account-token","refresh_token":"refresh-token"}}`
+	writeFixture(t, authPath, login)
+	operations, err := configureCodex(home, "api-key", "gpt-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, err := createBackup(operations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, operation := range operations {
+		if err := atomicWrite(operation.Path, operation.Content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apiAuth, err := os.ReadFile(authPath)
+	if err != nil || string(apiAuth) == login {
+		t.Fatalf("expected API authentication after configuration, got %q, %v", apiAuth, err)
+	}
+	if err := restoreBackupByID(backup.ID); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := os.ReadFile(authPath)
+	if err != nil || string(restored) != login {
+		t.Fatalf("official login was not restored exactly, got %q, %v", restored, err)
+	}
+}
+
 func TestBackupIDValidation(t *testing.T) {
 	for _, id := range []string{"", ".", "..", "../escape", `..\escape`, "/absolute"} {
 		if isSafeBackupID(id) {
