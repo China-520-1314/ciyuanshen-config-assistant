@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export GOMAXPROCS=6 GOFLAGS=-p=6
-version=${1:-0.2.70-dev}
+version=${1:-0.2.71-dev}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-dev)?$ ]]
 out=$PWD/build/bin
 tmp=$(mktemp -d)

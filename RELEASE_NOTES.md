@@ -1,4 +1,4 @@
-# v0.2.70 · Ubuntu 桌面与 Linux 终端支持
+# v0.2.71 · Ubuntu 桌面与 Linux 终端支持
 
 [下载最新版](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest) 会根据浏览器标识选择 Windows、macOS 或 Linux 安装包。Linux 默认下载 amd64 deb，明确标记为 aarch64 或 arm64 时下载 ARM64 终端脚本。
 

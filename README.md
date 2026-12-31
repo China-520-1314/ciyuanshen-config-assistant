@@ -200,7 +200,7 @@ go run github.com/wailsapp/wails/v2/cmd/wails@v2.10.2 build
 - Linux：`*-linux-amd64.deb` 和 `setup-codex-linux-{amd64,arm64}.sh`。
 - macOS：`*-macos-universal.dmg`（推荐）和 `*-macos-universal.zip`（备用）。Universal 包同时支持 Intel 与 Apple Silicon Mac。
 
-macOS 构建必须在 macOS runner 上执行，不能在 Linux/Windows 主机上交叉打包 Wails 的 Cocoa WebView。工作流使用 `macos-15` runner、Wails `darwin/universal` 目标和系统 `hdiutil` 制作 DMG；应用没有 Apple Developer 签名或公证时，用户首次打开需要在 Finder 中右键应用选择“打开”，或在“系统设置 → 隐私与安全性”中允许。
+macOS 构建必须在 macOS runner 上执行，不能在 Linux/Windows 主机上交叉打包 Wails 的 Cocoa WebView。工作流使用 `macos-15-intel` runner、Wails `darwin/universal` 目标和系统 `hdiutil` 制作 DMG；应用没有 Apple Developer 签名或公证时，用户首次打开需要在 Finder 中右键应用选择“打开”，或在“系统设置 → 隐私与安全性”中允许。
 
 GitHub Release 用于构建产物归档和更新源故障回退。部署在更新服务器上的 `ciyuanshen-config-assistant-release-sync.timer` 会以低优先级镜像最新 Release 到 `api.ciyuanshen.top`，客户端优先从该静态源下载。Windows 本地构建示例：
 
