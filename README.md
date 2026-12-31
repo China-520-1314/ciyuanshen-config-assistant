@@ -1,6 +1,38 @@
 # 词元神一键配置助手
 
-这是一个 Wails v2 + Go + React/TypeScript 桌面工具，面向 Windows 和 macOS 用户自动检测本机 AI 客户端，并把词元神网关写入对应配置文件。用户可以登录词元神账号后选择分组并创建受限 API Key，也可以使用已有 API Key；选择工具和模型后，确认备份即可写入最新配置。
+这是一个 Wails v2 + Go + React/TypeScript 桌面工具，面向 Windows、macOS 和 Ubuntu 桌面用户自动检测本机 AI 客户端，并把词元神网关写入对应配置文件。用户可以登录词元神账号后选择分组并创建受限 API Key，也可以使用已有 API Key；选择工具和模型后，确认备份即可写入最新配置。
+
+## Ubuntu 一键配置 Codex
+
+桌面版面向 Ubuntu 24.04 x86_64。下载 Release 中的 deb 后，在下载目录执行以下命令。通过应用菜单打开“词元神一键配置助手”，选择 Codex、Key 和模型，确认备份后写入。安装包更新可在“版本更新”中打开下载。
+
+```bash
+sudo apt install ./ciyuanshen-config-assistant-linux-amd64.deb
+```
+
+Ubuntu Server、Debian 和 WSL 的 Linux 终端可使用独立脚本。先用 `uname -m` 确认架构，x86_64 对应 amd64，aarch64 对应 arm64。下载对应脚本到本地后执行，避免通过管道传入脚本。以下以 amd64 为例。
+
+```bash
+bash setup-codex-linux-amd64.sh
+```
+
+- 使用运行 Codex 的用户操作。缺少 Codex 时，脚本会询问是否用 npm 安装到 `~/.local`。需要 Node.js 和 npm，可用 `sudo apt install nodejs npm` 安装。当前终端找不到新命令时执行 `export PATH="$HOME/.local/bin:$PATH"`。
+- 隐藏输入词元神 API Key 后，脚本请求 `https://api.ciyuanshen.top/v1/models`。选择支持 Responses 的模型并输入 y 确认。此检查验证网络、鉴权和模型列表，实际推理能力需在 Codex 中确认。
+- Linux 两个入口均使用默认 `~/.codex`，切换到 ciyuanshen 服务商并应用所选模型，保留其他服务商表。自定义 `CODEX_HOME` 暂不支持。写入前会备份 config.toml 和 auth.json，包括原登录凭据。请妥善保存备份并重启 Codex。
+- 终端恢复命令为 `bash setup-codex-linux-amd64.sh --restore 备份编号`，编号见成功提示。恢复会覆盖当前两个文件，原先不存在的文件会删除。桌面端也可在“配置备份”中恢复。
+- 脚本内含对应架构的静态 Go 程序，运行时使用 Bash、coreutils、sed 和 gzip，无需图形环境。WSL 请在 Linux 内安装并运行 Codex。
+
+### 在 Ubuntu 24.04 amd64 构建
+
+准备 Go 1.22、Node.js 20 和 npm 后，依次执行以下命令。产物在 `build/bin/`，开发版使用 `~dev` Debian 版本后缀。
+
+```bash
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev
+npm ci --prefix frontend
+bash build/linux/package.sh
+GOMAXPROCS=6 go test -p 6 ./...
+CGO_ENABLED=0 GOMAXPROCS=6 go test -p 6 -tags codexcli -run TestTerminal ./...
+```
 
 ## 支持的客户端
 
@@ -93,7 +125,7 @@ Codex 路由的“模型能力设置”可逐个指定上下文长度、图片�
 
 ## Codex 固定模板
 
-选择 Codex 时会先备份 `~/.codex/config.toml` 和 `~/.codex/auth.json`。如果已有 `config.toml`，助手会保留用户原来的 provider 名称（可以是 `custom`、`ciyuanshen` 或其他名称），让 `model_provider`、`[model_providers.<名称>]` 和表内 `name` 三处保持一致；遇到旧版本留下的重复 provider 表会在能确认属于当前 provider 时合并，并清理重复字段，同时保留真正无关的 provider 表。对于 `ciyuanshen` provider，`base_url` 会统一修正为 `https://api.ciyuanshen.top/v1`；已有模型、推理强度、注释和其他表段保持不变，缺失字段才按模板补齐。新文件未指定模型时默认使用 `gpt-6.1-sol`、`model_reasoning_effort = "medium"`、实时网络搜索和 `https://api.ciyuanshen.top/v1` Responses 服务商，认证文件写入选定 API Key。
+以下保留原服务商和模型的策略适用于 Windows 和 macOS，Linux 的切换规则见上文。选择 Codex 时会先备份 `~/.codex/config.toml` 和 `~/.codex/auth.json`。如果已有 `config.toml`，助手会保留用户原来的 provider 名称（可以是 `custom`、`ciyuanshen` 或其他名称），让 `model_provider`、`[model_providers.<名称>]` 和表内 `name` 三处保持一致；遇到旧版本留下的重复 provider 表会在能确认属于当前 provider 时合并，并清理重复字段，同时保留真正无关的 provider 表。对于 `ciyuanshen` provider，`base_url` 会统一修正为 `https://api.ciyuanshen.top/v1`；已有模型、推理强度、注释和其他表段保持不变，缺失字段才按模板补齐。新文件未指定模型时默认使用 `gpt-6.1-sol`、`model_reasoning_effort = "medium"`、实时网络搜索和 `https://api.ciyuanshen.top/v1` Responses 服务商，认证文件写入选定 API Key。
 
 每次配置都会固定写入 `[desktop]` 下的 `localeOverride = "zh-CN"`、`conversationDetailMode = "STEPS_COMMANDS"`、`fast_mode = true` 和 `enabled-reasoning-efforts = [ "low", "medium", "high", "xhigh", "ultra", "max" ]`；已有的其他桌面偏好会保留。配置界面的模型加速可选择不开启、Fast 或 UltraFast，默认不开启。Fast 写入顶层 `service_tier = "fast"`，1.5倍推理速度，2或2.5倍消耗计费；UltraFast 写入 `service_tier = "ultrafast"`，8倍推理速度，6倍消耗计费，适用于 GPT-6 Astra、GPT-6.1 Sol。选择不开启会移除已有的顶层 `service_tier`。部分分组不支持fast和ultrafast模式，以网站的分组描述和使用日志为准。
 
@@ -155,17 +187,20 @@ go run github.com/wailsapp/wails/v2/cmd/wails@v2.10.2 build
 分享给用户的固定下载入口（以后发布新版无需更换链接）：
 
 - 自动识别系统并开始下载：[下载最新版](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest)。Mac 浏览器下载 Universal DMG，其他浏览器默认下载 Windows 安装包；判断不准确时使用下面的专用链接。
+- [Ubuntu 24.04 amd64 桌面安装包](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest/linux.deb)
+- Linux 终端脚本 [amd64](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest/setup-codex-linux-amd64.sh) / [arm64](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest/setup-codex-linux-arm64.sh)
 - [Windows 最新安装包](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest/windows.exe)
 - [macOS 最新 Universal DMG](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest/macos.dmg) / [备用 ZIP](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest/macos.zip)
 
-同步服务约每 5 分钟检查 GitHub 最新正式 Release，全部安装包下载完并校验 Windows SHA-256 后，原子切换 `latest` 软链接；同步失败时继续提供上一个完整版本。固定入口禁止缓存，版本化 `/releases/v.../` 链接仍用于历史版本下载。本次改动仅涉及下载服务，不需要用户升级助手。
+同步服务约每 5 分钟检查 GitHub 最新正式 Release，全部安装包下载完并校验 Windows 和 Linux 产物的 SHA-256 后，原子切换 `latest` 软链接；同步失败时继续提供上一个完整版本。固定入口禁止缓存，版本化 `/releases/v.../` 链接仍用于历史版本下载。
 
-仓库中的 [`.github/workflows/windows.yml`](.github/workflows/windows.yml) 是统一的跨平台 Release 流程。推送 `v*` 标签后，它会串行构建 Windows amd64 NSIS 安装包和 macOS Universal 应用，并在两端构建成功后一次性上传 GitHub Release。Release 会包含：
+仓库中的 [`.github/workflows/windows.yml`](.github/workflows/windows.yml) 是统一的跨平台 Release 流程。推送 `v*` 标签后，它会串行构建 Windows amd64 NSIS 安装包、macOS Universal 应用和 Linux 安装包，并在三端构建成功后一次性上传 GitHub Release。Release 会包含：
 
-- Windows：`*-installer.exe` 和 Windows 专用 `update.json`。
+- Windows：`*-installer.exe` 和 跨平台 `update.json`。
+- Linux：`*-linux-amd64.deb` 和 `setup-codex-linux-{amd64,arm64}.sh`。
 - macOS：`*-macos-universal.dmg`（推荐）和 `*-macos-universal.zip`（备用）。Universal 包同时支持 Intel 与 Apple Silicon Mac。
 
-macOS 构建必须在 macOS runner 上执行，不能在 Linux/Windows 主机上交叉打包 Wails 的 Cocoa WebView。工作流使用 `macos-14` runner、Wails `darwin/universal` 目标和系统 `hdiutil` 制作 DMG；应用没有 Apple Developer 签名或公证时，用户首次打开需要在 Finder 中右键应用选择“打开”，或在“系统设置 → 隐私与安全性”中允许。
+macOS 构建必须在 macOS runner 上执行，不能在 Linux/Windows 主机上交叉打包 Wails 的 Cocoa WebView。工作流使用 `macos-15` runner、Wails `darwin/universal` 目标和系统 `hdiutil` 制作 DMG；应用没有 Apple Developer 签名或公证时，用户首次打开需要在 Finder 中右键应用选择“打开”，或在“系统设置 → 隐私与安全性”中允许。
 
 GitHub Release 用于构建产物归档和更新源故障回退。部署在更新服务器上的 `ciyuanshen-config-assistant-release-sync.timer` 会以低优先级镜像最新 Release 到 `api.ciyuanshen.top`，客户端优先从该静态源下载。Windows 本地构建示例：
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"unicode"
@@ -80,6 +81,12 @@ func buildConfiguration(request ConfigurationRequest) ([]fileOperation, []string
 		case "claude-desktop":
 			targetOperations, err = configureClaudeDesktop(home, key, model, request.ClaudeDesktopModels)
 		case "codex":
+			if runtime.GOOS == "linux" {
+				if custom := os.Getenv("CODEX_HOME"); custom != "" && filepath.Clean(custom) != filepath.Join(home, ".codex") {
+					return nil, nil, errors.New("暂不支持自定义 CODEX_HOME，未修改配置")
+				}
+				codexSettings.useLinuxGateway = true
+			}
 			targetOperations, err = configureCodexWithSettings(home, key, model, codexSettings)
 		case "gemini":
 			targetOperations, err = configureGemini(home, key, model, request.ModelLists[target]...)
@@ -292,11 +299,19 @@ func patchCodexConfigWithSettings(existing, selectedModel string, settings Codex
 	blocks := codexTableBlocks(lines[firstTable:])
 	explicitProviderName := codexTopLevelProviderName(prefix)
 	providerName := codexProviderName(prefix, blocks)
+	if settings.useLinuxGateway {
+		providerName = managedProviderName
+		for i, line := range prefix {
+			if key, ok := codexAssignmentKey(line); ok && key == "model" && selectedModel != "" {
+				prefix[i] = "model = " + strconv.Quote(selectedModel)
+			}
+		}
+	}
 	prefix = patchCodexTopLevel(prefix, providerName, selectedModel)
 	prefix = patchCodexServiceTier(prefix, settings)
 	prefix, blocks = removeCodexExperimentalOptions(prefix, blocks)
 	blocks = patchCodexDesktopBlocks(blocks)
-	blocks, providerIndex := patchCodexProviderBlocks(blocks, providerName, explicitProviderName != "")
+	blocks, providerIndex := patchCodexProviderBlocks(blocks, providerName, explicitProviderName != "", settings.useLinuxGateway)
 	if providerIndex < 0 {
 		blocks = append(blocks, codexTableBlock{
 			Name:  codexProviderTableName(providerName),
@@ -526,7 +541,7 @@ func patchCodexServiceTier(lines []string, settings CodexExperimentalSettings) [
 	return patched
 }
 
-func patchCodexProviderBlocks(blocks []codexTableBlock, providerName string, hasExplicitProvider bool) ([]codexTableBlock, int) {
+func patchCodexProviderBlocks(blocks []codexTableBlock, providerName string, hasExplicitProvider, preserveOtherProviders bool) ([]codexTableBlock, int) {
 	targetName := codexProviderTableName(providerName)
 	targetIndex := -1
 	for index, block := range blocks {
@@ -535,7 +550,7 @@ func patchCodexProviderBlocks(blocks []codexTableBlock, providerName string, has
 			break
 		}
 	}
-	if targetIndex < 0 {
+	if targetIndex < 0 && !preserveOtherProviders {
 		candidate := -1
 		providerIndices := make([]int, 0)
 		for index, block := range blocks {
@@ -565,9 +580,12 @@ func patchCodexProviderBlocks(blocks []codexTableBlock, providerName string, has
 		return blocks, -1
 	}
 
+	matches := func(block codexTableBlock) bool {
+		return block.Name == targetName || (!preserveOtherProviders && codexStaleProviderBlock(block, providerName))
+	}
 	merged := append([]string(nil), blocks[targetIndex].Lines...)
 	for index, block := range blocks {
-		if index == targetIndex || (!codexStaleProviderBlock(block, providerName) && block.Name != targetName) {
+		if index == targetIndex || !matches(block) {
 			continue
 		}
 		merged = mergeCodexProviderLines(merged, block.Lines)
@@ -578,7 +596,7 @@ func patchCodexProviderBlocks(blocks []codexTableBlock, providerName string, has
 	}
 	filtered := make([]codexTableBlock, 0, len(blocks))
 	for index, block := range blocks {
-		if index != targetIndex && (codexStaleProviderBlock(block, providerName) || block.Name == targetName) {
+		if index != targetIndex && matches(block) {
 			continue
 		}
 		filtered = append(filtered, block)

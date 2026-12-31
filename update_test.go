@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -47,7 +48,7 @@ func TestCheckForUpdates(t *testing.T) {
 			_, _ = writer.Write([]byte("not json"))
 			return
 		}
-		_, _ = writer.Write([]byte(`{"version":"0.2.0","downloadUrl":"https://api.ciyuanshen.top/downloads/app.exe","releaseNotes":"修复配置检测","publishedAt":"2026-08-18"}`))
+		_, _ = writer.Write([]byte(`{"version":"0.2.0","linuxDownloadUrl":"https://example.org/app.deb","macDownloadUrl":"https://example.org/app.dmg","downloadUrl":"https://api.ciyuanshen.top/downloads/app.exe","releaseNotes":"修复配置检测","publishedAt":"2026-08-18"}`))
 	}))
 	defer server.Close()
 
@@ -60,7 +61,7 @@ func TestCheckForUpdates(t *testing.T) {
 	}
 
 	badDownload := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		_, _ = writer.Write([]byte(`{"version":"0.2.0","downloadUrl":"http://insecure.example/app.exe"}`))
+		_, _ = writer.Write([]byte(`{"version":"0.2.0","linuxDownloadUrl":"http://example.org/app.deb","macDownloadUrl":"http://example.org/app.dmg","downloadUrl":"http://insecure.example/app.exe"}`))
 	}))
 	defer badDownload.Close()
 	result = checkForUpdates(badDownload.Client(), "0.1.0", badDownload.URL)
@@ -110,6 +111,8 @@ func TestCheckGitHubReleasePrefersTheInstaller(t *testing.T) {
   "published_at":"2026-08-18T12:00:00Z",
   "assets":[
     {"name":"ciyuanshen-config-assistant.exe","browser_download_url":"https://github.com/example/app.exe"},
+    {"name":"ciyuanshen-config-assistant-linux-amd64.deb","browser_download_url":"https://github.com/example/app.deb"},
+    {"name":"ciyuanshen-config-assistant-macos-universal.dmg","browser_download_url":"https://github.com/example/app.dmg"},
     {"name":"ciyuanshen-config-assistant-amd64-installer.exe","browser_download_url":"https://github.com/example/installer.exe"}
   ]
 }`))
@@ -120,7 +123,8 @@ func TestCheckGitHubReleasePrefersTheInstaller(t *testing.T) {
 	if result.Error != "" || !result.UpdateAvailable {
 		t.Fatalf("unexpected GitHub update result: %#v", result)
 	}
-	if result.LatestVersion != "0.2.0" || result.DownloadURL != "https://github.com/example/installer.exe" {
+	want := map[string]string{"windows": "installer.exe", "linux": "app.deb", "darwin": "app.dmg"}
+	if result.LatestVersion != "0.2.0" || result.DownloadURL != "https://github.com/example/"+want[runtime.GOOS] {
 		t.Fatalf("installer was not selected: %#v", result)
 	}
 }
@@ -137,7 +141,7 @@ func TestCheckGitHubReleaseRejectsMissingInstallerForNewVersion(t *testing.T) {
 	defer server.Close()
 
 	result := checkGitHubRelease(server.Client(), "0.1.0", server.URL)
-	if !strings.Contains(result.Error, "Windows 安装包") {
+	if result.Error != releaseAssetMissingMessage(runtime.GOOS) {
 		t.Fatalf("missing installer should be reported: %#v", result)
 	}
 }

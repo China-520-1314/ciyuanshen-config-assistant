@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -217,6 +218,11 @@ func npmLifecycleCommand(ctx context.Context, npmPath, packageName string) *exec
 // prefixed with call; otherwise cmd can replace the parent command session.
 func npmLifecycleCommandForOS(ctx context.Context, npmPath, packageName, goos string) *exec.Cmd {
 	args := []string{"install", "--global", packageName + "@latest"}
+	if goos == "linux" && packageName == "@openai/codex" {
+		if home, err := os.UserHomeDir(); err == nil {
+			args = append(args, "--prefix", filepath.Join(home, ".local"))
+		}
+	}
 	if goos != "windows" {
 		return exec.CommandContext(ctx, npmPath, args...)
 	}

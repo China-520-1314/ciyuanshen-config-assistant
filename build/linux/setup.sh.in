@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+umask 077
+if [[ ${1:-} == --help ]]; then
+  echo "用法：bash $0 [--restore 备份编号]。请在当前用户的交互式终端中运行。"
+  exit 0
+fi
+[[ $(uname -s) == Linux && $(uname -m) == @MACHINE@ ]] || { echo "需要 Linux @MACHINE@" >&2; exit 1; }
+[[ -z ${SUDO_USER:-} ]] || { echo "请直接使用目标用户运行，不要使用 sudo" >&2; exit 1; }
+[[ ${CODEX_HOME:-$HOME/.codex} == "$HOME/.codex" ]] || { echo "暂不支持自定义 CODEX_HOME" >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+sed '1,/^# PAYLOAD$/d' "$0" | base64 -d | gzip -dc > "$tmp/helper"
+echo "@HASH@  $tmp/helper" | sha256sum --check --status
+chmod 700 "$tmp/helper"
+if (( $# )); then
+  [[ $# == 2 && $1 == --restore ]] || { echo "参数有误，请查看 --help" >&2; exit 1; }
+  read -rp "将使用备份覆盖当前配置和登录状态，继续？[y/N] " answer </dev/tty
+  [[ $answer == [yY] ]] || exit 1
+  "$tmp/helper" "$@"
+  exit 0
+fi
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v codex >/dev/null; then
+  command -v npm >/dev/null || { echo "请先安装 Node.js 和 npm，例如 sudo apt install nodejs npm" >&2; exit 1; }
+  read -rp "未检测到 Codex CLI，安装到 ~/.local？[Y/n] " answer </dev/tty
+  [[ -z $answer || $answer == [yY] ]] || exit 1
+  npm install --global --prefix "$HOME/.local" @openai/codex@latest
+fi
+codex --version
+if [[ $(command -v codex) == "$HOME/.local/bin/codex" ]]; then
+  echo '如终端找不到 codex，请执行 export PATH="$HOME/.local/bin:$PATH"'
+fi
+IFS= read -rsp '请输入词元神 API Key：' key </dev/tty
+printf '\n'
+printf '%s' "$key" | "$tmp/helper"
+exit 0
+# PAYLOAD

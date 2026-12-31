@@ -23,12 +23,13 @@ type UpdateInfo struct {
 }
 
 type updateManifest struct {
-	Version        string `json:"version"`
-	DownloadURL    string `json:"downloadUrl"`
-	MacDownloadURL string `json:"macDownloadUrl"`
-	ReleaseNotes   string `json:"releaseNotes"`
-	PublishedAt    string `json:"publishedAt"`
-	SHA256         string `json:"sha256"`
+	Version          string `json:"version"`
+	DownloadURL      string `json:"downloadUrl"`
+	LinuxDownloadURL string `json:"linuxDownloadUrl"`
+	MacDownloadURL   string `json:"macDownloadUrl"`
+	ReleaseNotes     string `json:"releaseNotes"`
+	PublishedAt      string `json:"publishedAt"`
+	SHA256           string `json:"sha256"`
 }
 
 type githubRelease struct {
@@ -106,6 +107,14 @@ func selectReleaseAsset(assets []githubReleaseAsset, goos string) githubReleaseA
 	if strings.EqualFold(strings.TrimSpace(goos), "darwin") {
 		return selectMacInstaller(assets)
 	}
+	if goos == "linux" {
+		for _, asset := range assets {
+			if asset.Name == "ciyuanshen-config-assistant-linux-amd64.deb" {
+				return asset
+			}
+		}
+		return githubReleaseAsset{}
+	}
 	return selectWindowsInstaller(assets)
 }
 
@@ -140,6 +149,9 @@ func selectMacInstaller(assets []githubReleaseAsset) githubReleaseAsset {
 func releaseAssetMissingMessage(goos string) string {
 	if strings.EqualFold(strings.TrimSpace(goos), "darwin") {
 		return "更新源未包含 macOS 安装包"
+	}
+	if goos == "linux" {
+		return "更新源未包含 Linux 安装包"
 	}
 	return "更新源未包含 Windows 安装包"
 }
@@ -177,6 +189,9 @@ func checkForUpdates(client *http.Client, current, manifestURL string) UpdateInf
 	downloadURL := strings.TrimSpace(manifest.DownloadURL)
 	if runtime.GOOS == "darwin" {
 		downloadURL = strings.TrimSpace(manifest.MacDownloadURL)
+	} else if runtime.GOOS == "linux" {
+		downloadURL = strings.TrimSpace(manifest.LinuxDownloadURL)
+		manifest.SHA256 = ""
 	}
 	if downloadURL != "" && !strings.HasPrefix(strings.ToLower(downloadURL), "https://") {
 		result.Error = "更新下载地址不是 HTTPS"

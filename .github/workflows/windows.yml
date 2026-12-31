@@ -115,6 +115,7 @@ jobs:
           $manifest = [ordered]@{
             version = $version
             downloadUrl = "$downloadBase/$($installer.Name)"
+            linuxDownloadUrl = "$downloadBase/ciyuanshen-config-assistant-linux-amd64.deb"
             macDownloadUrl = "$downloadBase/ciyuanshen-config-assistant-macos-universal.dmg"
             releaseNotes = "请查看本次 GitHub Release 说明"
             publishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
@@ -203,11 +204,44 @@ jobs:
             build/bin/*-macos-universal.zip
           if-no-files-found: error
 
+  build-linux:
+    needs: build-macos
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.x"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build Ubuntu desktop and standalone terminal installers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
+          npm ci --prefix frontend
+          version=0.2.70-dev
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then version="${GITHUB_REF_NAME#v}"; fi
+          bash build/linux/package.sh "$version"
+          go test ./...
+          CGO_ENABLED=0 go test -tags codexcli -run TestTerminal ./...
+          bash build/bin/setup-codex-linux-amd64.sh --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            build/bin/*-linux-amd64.deb
+            build/bin/setup-codex-linux-*.sh
+          if-no-files-found: error
+
   publish:
     if: startsWith(github.ref, 'refs/tags/')
     needs:
       - build-windows
       - build-macos
+      - build-linux
     runs-on: ubuntu-latest
     steps:
       - name: Checkout release notes

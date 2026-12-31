@@ -46,6 +46,15 @@ version=${tag#v}
 published_at=$(jq -er '.published_at' "$release_json")
 published_date=${published_at%%T*}
 release_directory="$destination_root/releases/$tag"
+assets=("$installer_name" "$mac_dmg_name" "$mac_zip_name")
+linux_assets=()
+linux_url=''
+linux_deb='ciyuanshen-config-assistant-linux-amd64.deb'
+if jq -e '.assets[] | select(.name | contains("-linux-"))' "$release_json" >/dev/null; then
+  linux_assets=("$linux_deb" setup-codex-linux-amd64.sh setup-codex-linux-arm64.sh)
+  assets+=("${linux_assets[@]}")
+  linux_url="$public_base/releases/$tag/$linux_deb"
+fi
 
 # Switch all stable download URLs together, only after every asset is present.
 # The symlink is relative to destination_root, where it is atomically moved.
@@ -58,7 +67,7 @@ if [[ -f "$destination_root/update.json" ]]; then
   current_version=$(jq -r '.version // empty' "$destination_root/update.json" 2>/dev/null || true)
   if [[ "$current_version" == "$version" ]]; then
     complete_release=1
-    for asset in "$installer_name" "$mac_dmg_name" "$mac_zip_name"; do
+    for asset in "${assets[@]}"; do
       [[ -f "$release_directory/$asset" ]] || complete_release=0
     done
     if [[ "$complete_release" == 1 ]]; then
@@ -87,6 +96,11 @@ source_manifest_url=$(asset_url 'update.json')
 download_asset "$installer_url" "$work_dir/$installer_name"
 download_asset "$mac_dmg_url" "$work_dir/$mac_dmg_name"
 download_asset "$mac_zip_url" "$work_dir/$mac_zip_name"
+for asset in "${linux_assets[@]}"; do
+  download_asset "$(asset_url "$asset")" "$work_dir/$asset"
+  digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest' "$release_json")
+  [[ "$digest" == "sha256:$(sha256sum "$work_dir/$asset" | cut -d' ' -f1)" ]] || fail "invalid digest: $asset"
+done
 download_asset "$source_manifest_url" "$work_dir/source-update.json"
 
 manifest_version=$(jq -er '.version' "$work_dir/source-update.json")
@@ -99,13 +113,13 @@ actual_sha=$(sha256sum "$work_dir/$installer_name" | awk '{print $1}')
 if [[ ! -d "$release_directory" ]]; then
   stage_directory=$(mktemp -d "$destination_root/releases/.${tag}.XXXXXX")
   chmod 0755 "$stage_directory"
-  install -m 0644 "$work_dir/$installer_name" "$stage_directory/$installer_name"
-  install -m 0644 "$work_dir/$mac_dmg_name" "$stage_directory/$mac_dmg_name"
-  install -m 0644 "$work_dir/$mac_zip_name" "$stage_directory/$mac_zip_name"
+  for asset in "${assets[@]}"; do
+    install -m 0644 "$work_dir/$asset" "$stage_directory/$asset"
+  done
   mv "$stage_directory" "$release_directory"
 fi
 
-for asset in "$installer_name" "$mac_dmg_name" "$mac_zip_name"; do
+for asset in "${assets[@]}"; do
   [[ -f "$release_directory/$asset" ]] || fail "published release is missing $asset"
 done
 
@@ -116,9 +130,10 @@ jq -n \
   --arg version "$version" \
   --arg download_url "$public_base/releases/$tag/$installer_name" \
   --arg mac_download_url "$public_base/releases/$tag/$mac_dmg_name" \
+  --arg linux_download_url "$linux_url" \
   --arg published_at "$published_date" \
   --arg sha256 "$installer_sha" \
-  '{version: $version, downloadUrl: $download_url, macDownloadUrl: $mac_download_url, releaseNotes: "请查看本次版本更新说明", publishedAt: $published_at, sha256: $sha256}' > "$manifest_temp"
+  '{version: $version, downloadUrl: $download_url, macDownloadUrl: $mac_download_url, linuxDownloadUrl: $linux_download_url, releaseNotes: "请查看本次版本更新说明", publishedAt: $published_at, sha256: $sha256}' > "$manifest_temp"
 chmod 0644 "$manifest_temp"
 mv -f "$manifest_temp" "$destination_root/update.json"
 

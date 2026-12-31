@@ -38,7 +38,7 @@ const (
 
 // appVersion is a variable so release builds can inject their tag with
 // -ldflags "-X main.appVersion=..." while local builds keep a useful default.
-var appVersion = "0.2.67"
+var appVersion = "0.2.70"
 
 type InstallUpdateResult struct {
 	Success     bool   `json:"success"`
@@ -141,6 +141,7 @@ type ConfigurationRequest struct {
 // CodexExperimentalSettings includes opt-in service tiers. Retired fields
 // remain for compatibility with old bridge requests and are never written.
 type CodexExperimentalSettings struct {
+	useLinuxGateway                     bool
 	ServiceTier                         string `json:"serviceTier"`
 	FastMode                            bool   `json:"fastMode"`
 	ContextManagementExperimentalMode   bool   `json:"contextManagementExperimentalMode"`

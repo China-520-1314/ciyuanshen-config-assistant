@@ -1,3 +1,11 @@
+# v0.2.70 · Ubuntu 桌面与 Linux 终端支持
+
+[下载最新版](https://api.ciyuanshen.top/downloads/ciyuanshen-config-assistant/latest) 会根据浏览器标识选择 Windows、macOS 或 Linux 安装包。Linux 默认下载 amd64 deb，明确标记为 aarch64 或 arm64 时下载 ARM64 终端脚本。
+
+- Ubuntu 24.04 x86_64 桌面用户可安装 deb，使用图形界面配置 Codex。
+- Linux amd64 和 arm64 终端脚本支持检测和安装 Codex CLI、读取模型、备份并恢复配置及登录凭据。
+- Linux 配置会切换至词元神服务商并应用所选模型。请用当前用户运行脚本，保留成功提示中的备份编号。
+
 # v0.2.69 · 保留 Codex 账号登录凭据
 
 - 配置 Codex API Key 前自动备份原配置和 `auth.json`，可在“配置备份”中恢复账号登录凭据及原配置。

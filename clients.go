@@ -231,6 +231,11 @@ func findClientExecutable(definition clientDefinition, home string) string {
 	if executable := findExecutable(definition.Commands); executable != "" {
 		return executable
 	}
+	if runtime.GOOS == "linux" && definition.ID == "codex" {
+		if path, err := exec.LookPath(filepath.Join(home, ".local", "bin", "codex")); err == nil {
+			return path
+		}
+	}
 	if definition.ExecutablePaths == nil {
 		return findWindowsCommandShim(definition.Commands, home)
 	}
